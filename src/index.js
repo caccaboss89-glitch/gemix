@@ -25,7 +25,7 @@ import { resolveProviderProfile } from './ai/providers/providerProfile.js';
 import { runProviderPreflight, logFeatureBindings } from './ai/providers/preflight.js';
 import { initApiLogRetention } from './ai/apiLogs.js';
 import { shutdownWhatsAppClient } from './platforms/whatsapp/client.js';
-import { isWaLifecycleRestartError } from './utils/waPuppeteer.js';
+import { isWaLifecycleRestartError, isWaPairingCodeError } from './utils/waPuppeteer.js';
 import { beginTermination } from './utils/processLifecycle.js';
 import { settleWithDeadline } from './utils/shutdownDeadline.js';
 import { withPromiseTimeout } from './utils/promiseTimeout.js';
@@ -247,6 +247,10 @@ process.on('unhandledRejection', (err) => {
   log.error('❌ Unhandled rejection:', err);
   if (isWaLifecycleRestartError(err)) {
     log.warn('Expected WhatsApp lifecycle rejection: restart is already being handled; admin alert suppressed.');
+    return;
+  }
+  if (isWaPairingCodeError(err)) {
+    log.warn('WhatsApp pairing-code rejection: WhatsApp client stays unlinked, Discord keeps running.');
     return;
   }
   void fatalExit('unhandledRejection', err);

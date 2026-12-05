@@ -61,6 +61,17 @@ function isWaLifecycleRestartError(err) {
 }
 
 /**
+ * Rejection thrown inside whatsapp-web.js's pairing-code flow when WhatsApp Web
+ * changes its internal modules. The library retries on its own timer, and the
+ * failure only affects the WhatsApp client, so it must not take the process down.
+ * @param {unknown} err
+ * @returns {boolean}
+ */
+function isWaPairingCodeError(err) {
+  return /Client\.requestPairingCode/.test(String(err?.stack || ''));
+}
+
+/**
  * Retry an async puppeteer-backed call a few times on transient failures.
  * @template T
  * @param {() => Promise<T>} fn
@@ -104,6 +115,7 @@ export {
   isWaPuppeteerTransientError,
   isWhatsAppWebMissingMessageIdError,
   isWaLifecycleRestartError,
+  isWaPairingCodeError,
   withWaPuppeteerRetry,
   formatWaError
 };
