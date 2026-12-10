@@ -34,11 +34,6 @@ const MAX_RECONNECT_DELAY_MS = 60_000;
 const MAX_INITIALIZE_ATTEMPTS = 5;
 const INITIALIZE_CALL_TIMEOUT_MS = AUTH_TIMEOUT_MS + 30_000;
 const PROTOCOL_TIMEOUT_MS = 120_000;
-// WhatsApp Web build loaded instead of the live one: the live build redirects
-// logged-out sessions to /login/, where no QR or pairing code is emitted
-// (whatsapp-web.js #201988). Pinned to an earlier build from the wa-version archive.
-const WA_WEB_VERSION = '2.3000.1055837054-alpha';
-const WA_WEB_VERSION_REMOTE = 'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/{version}.html';
 const shutdownByClient = new WeakMap();
 
 /**
@@ -105,8 +100,6 @@ function createWhatsAppClient({ clientId, log, messageEvent, onMessage, onReady,
       protocolTimeout: PROTOCOL_TIMEOUT_MS
     },
     authTimeoutMs: AUTH_TIMEOUT_MS,
-    webVersion: WA_WEB_VERSION,
-    webVersionCache: { type: 'remote', remotePath: WA_WEB_VERSION_REMOTE, strict: true },
     qr_timeout: constants.WA_QR_TIMEOUT,
     ...(pairingPhone ? { pairWithPhoneNumber: { phoneNumber: pairingPhone } } : {})
   });
