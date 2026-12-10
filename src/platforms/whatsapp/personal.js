@@ -16,6 +16,7 @@ import {
   waMessageHasUsableContent
 } from './shared.js';
 import { createWhatsAppClient } from './client.js';
+import envConfig from '../../config/env.js';
 import { materializeWhatsAppBatchContent } from '../../utils/batchContentRefresh.js';
 import { getDedicatedClient, isDedicatedClientReady } from './dedicated.js';
 import { identifyUser } from '../../utils/userIdentifier.js';
@@ -52,7 +53,8 @@ function initPersonalWhatsApp(opts = {}) {
     log,
     messageEvent: 'message_create',
     onMessage: onPersonalMessage,
-    onFatal: opts.onFatal
+    onFatal: opts.onFatal,
+    pairingPhone: envConfig.WA_PERSONAL_PAIRING_PHONE
   });
   return client;
 }
