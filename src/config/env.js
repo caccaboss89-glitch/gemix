@@ -1,11 +1,13 @@
 // src/config/env.js
 //
 // Single source of truth for all environment-derived configuration.
-// Loads .env once, validates REQUIRED vars (fail-fast), exports plain values.
+// Loads .env once, validates the vars the running program requires (fail-fast),
+// exports plain values.
 // Never access process.env directly anywhere else in the codebase.
 
 import 'dotenv/config';
 import { normalizeHttpBaseUrl } from '../utils/httpUrl.js';
+import { processRole } from './processRole.js';
 
 const toBool = (val, defaultVal) => (val ? /^(1|true|yes|on)$/i.test(val) : defaultVal);
 // Comma-separated list, e.g. a pool of interchangeable API keys.
@@ -45,7 +47,9 @@ const SUBPROCESS_BASE_ENV = Object.freeze(Object.fromEntries(
     .map((key) => [key, process.env[key]])
 ));
 
-// Every value below must be set in .env (no || null in exports).
+const isUnset = (key) => !process.env[key] || !process.env[key].trim();
+
+// What the bot needs in .env (no || null in exports).
 const REQUIRED = [
   'OPENROUTER_BASE_URL',
   'OPENROUTER_API_KEY',
@@ -64,13 +68,16 @@ const REQUIRED = [
   'GEMIX_PUBLIC_ATTACHMENT_BASE_URL',
   'GEMIX_TEMP_FILE_PORT'
 ];
-const missing = REQUIRED.filter((k) => !process.env[k] || !String(process.env[k]).trim());
-if (String(process.env.GEMIX_TEMP_FILE_PORT || '').trim() && !GEMIX_TEMP_FILE_PORT) {
-  missing.push('GEMIX_TEMP_FILE_PORT (must be a port number between 1 and 65535)');
+
+function checkTempFilePort() {
+  if (isUnset('GEMIX_TEMP_FILE_PORT') || GEMIX_TEMP_FILE_PORT) return [];
+  return ['GEMIX_TEMP_FILE_PORT (must be a port number between 1 and 65535)'];
 }
-if (CLOUDFLARE_AI_ACCOUNT_IDS.length !== CLOUDFLARE_AI_API_TOKENS.length) {
-  missing.push(`CLOUDFLARE_AI_API_TOKEN (${CLOUDFLARE_AI_ACCOUNT_IDS.length} account ids but `
-    + `${CLOUDFLARE_AI_API_TOKENS.length} tokens; list one token per account, in the same order)`);
+
+function checkCloudflarePairs() {
+  if (CLOUDFLARE_AI_ACCOUNT_IDS.length === CLOUDFLARE_AI_API_TOKENS.length) return [];
+  return [`CLOUDFLARE_AI_API_TOKEN (${CLOUDFLARE_AI_ACCOUNT_IDS.length} account ids but `
+    + `${CLOUDFLARE_AI_API_TOKENS.length} tokens; list one token per account, in the same order)`];
 }
 
 // Per-profile requirements: only the selected AI_PROVIDER's settings are
@@ -88,18 +95,35 @@ const PROFILE_REQUIRED = {
   openrouter: ['OPENROUTER_MAIN_MODEL'],
   custom: ['CUSTOM_RESPONSES_BASE_URL', 'CUSTOM_RESPONSES_API_KEY', 'CUSTOM_RESPONSES_MODEL']
 };
-if (!(AI_PROVIDER in PROFILE_REQUIRED)) {
-  missing.push(`AI_PROVIDER (unknown value "${AI_PROVIDER}"; allowed: ${Object.keys(PROFILE_REQUIRED).join(', ')})`);
-} else {
-  for (const key of PROFILE_REQUIRED[AI_PROVIDER]) {
-    if (!process.env[key] || !String(process.env[key]).trim()) {
-      missing.push(`${key} (required when AI_PROVIDER=${AI_PROVIDER}${key === 'XAI_API_KEY' ? ' and XAI_USE_API_KEY=true' : ''})`);
-    }
+
+function checkAiProfile() {
+  if (!(AI_PROVIDER in PROFILE_REQUIRED)) {
+    return [`AI_PROVIDER (unknown value "${AI_PROVIDER}"; allowed: ${Object.keys(PROFILE_REQUIRED).join(', ')})`];
   }
+  return PROFILE_REQUIRED[AI_PROVIDER].filter(isUnset).map((key) =>
+    `${key} (required when AI_PROVIDER=${AI_PROVIDER}${key === 'XAI_API_KEY' ? ' and XAI_USE_API_KEY=true' : ''})`);
 }
+
+// What each program needs before it may start, by its role (processRole.js):
+// the variables that must be set, and the checks on how values fit together,
+// each returning the problems it finds.
+const ROLE_REQUIREMENTS = {
+  bot: {
+    program: 'GemiX',
+    required: REQUIRED,
+    checks: [checkTempFilePort, checkCloudflarePairs, checkAiProfile]
+  },
+  pcAgent: {
+    program: 'the Minecraft agent',
+    required: ['MINECRAFT_AGENT_TOKEN', 'MINECRAFT_SERVER_SCRIPT'],
+    checks: []
+  }
+};
+const { program, required, checks } = ROLE_REQUIREMENTS[processRole()];
+const missing = [...required.filter(isUnset), ...checks.flatMap((check) => check())];
 if (missing.length > 0) {
 
-  console.error(`\n❌ Missing required env variables: ${missing.join(', ')}.\n   Define them in .env before starting GemiX.\n`);
+  console.error(`\n❌ Missing required env variables: ${missing.join(', ')}.\n   Define them in .env before starting ${program}.\n`);
   process.exit(1);
 }
 

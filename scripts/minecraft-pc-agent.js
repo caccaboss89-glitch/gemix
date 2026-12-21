@@ -9,17 +9,18 @@
  *   node scripts/minecraft-pc-agent.js
  */
 
-import envConfig from '../src/config/env.js';
-import { createAgentHandler, createAgentServer } from '../src/minecraft/pcAgent.js';
-import { createLogger } from '../src/utils/logger.js';
+import { declareProcessRole } from '../src/config/processRole.js';
+
+// Static imports run before this line, so everything that reaches env.js is
+// imported dynamically after it.
+declareProcessRole('pcAgent');
+
+const { default: envConfig } = await import('../src/config/env.js');
+const { createAgentHandler, createAgentServer } = await import('../src/minecraft/pcAgent.js');
+const { createLogger } = await import('../src/utils/logger.js');
 
 const log = createLogger('MinecraftAgent');
 const { MINECRAFT_AGENT_PORT, MINECRAFT_AGENT_TOKEN, MINECRAFT_SERVER_SCRIPT, SUBPROCESS_BASE_ENV } = envConfig;
-
-if (!MINECRAFT_AGENT_TOKEN || !MINECRAFT_SERVER_SCRIPT) {
-  log.error('MINECRAFT_AGENT_TOKEN and MINECRAFT_SERVER_SCRIPT must be set in .env.');
-  process.exit(1);
-}
 
 const handle = createAgentHandler({ scriptPath: MINECRAFT_SERVER_SCRIPT, childEnv: SUBPROCESS_BASE_ENV });
 createAgentServer({ token: MINECRAFT_AGENT_TOKEN, handle, log }).listen(MINECRAFT_AGENT_PORT, () => {
