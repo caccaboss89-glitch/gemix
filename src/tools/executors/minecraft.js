@@ -82,6 +82,12 @@ async function _start(userCtx) {
 async function _stop() {
   const result = await minecraft.stopServer();
   if (!result) return _ok({ pc: 'off', server: 'off' }, PC_OFF);
+  if (result.shuttingDown) {
+    return _ok(
+      { pc: 'shutting_down', server: result.server, console: result.console },
+      'The server is stopped, and the PC is shutting down.'
+    );
+  }
   return _ok({ server: result.server, console: result.console }, 'The server is stopped; the PC stays on.');
 }
 

@@ -167,7 +167,7 @@ function createMinecraftController({
    * @param {{ onPhase?: (phase: string, joined: boolean) => void, signal?: AbortSignal, requester?: string, isAdmin?: boolean }} [opts]
    *   onPhase hears each phase reached, the current one first when joining; an
    *   aborted signal stops the wait, not the start; requester is who asked, named
-   *   in the notification the admin gets when the PC is already on; isAdmin lets
+   *   in the notification the admin gets when the server is launched; isAdmin lets
    *   the start turn a PC that is off on during the quiet hours, and an admin
    *   joining a start under way grants that to the whole start
    * @returns {Promise<{ pc: object, joined: boolean }|{ pending: true }>}

@@ -794,3 +794,56 @@ test('an agent that does not report shuttingDown is a PC that is on', async (t) 
   const messages = await powerToolMessages(t, { server: 'stopped', players: null, address: 'a:1' });
   assert.deepEqual(messages, { server: 'The server is stopped. Players join at a:1.', pc: 'The PC is on.' });
 });
+
+test('a shutdown that a starting server refuses is never announced by the status', async () => {
+  const pc = agentOnFakePc();
+  await pc.start();
+  const reading = pc.hold('probe');
+  const refused = track(pc.shutdown());
+  await settle();
+
+  const status = await pc.status();
+  assert.equal(status.server, 'starting');
+  assert.ok(!status.shuttingDown);
+  reading.resolve();
+  assert.equal((await refused.done).error?.code, 'starting');
+  assert.ok(!(await pc.status()).shuttingDown);
+  assert.equal(pc.powerOffs, 0);
+});
+
+test('a shutdown is announced when the server comes up between its reading of the state and the stop', async () => {
+  const pc = agentOnFakePc();
+  await pc.start();
+  const reading = pc.hold('probe');
+  const stopping = track(pc.shutdown());
+  await settle();
+  const readingAgain = pc.hold('probe');
+  const saving = pc.hold('stop');
+  reading.resolve();
+  await settle();
+  pc.javaRunning = true;
+  readingAgain.resolve();
+  await settle();
+
+  const status = await pc.status();
+  assert.equal(status.server, 'stopping');
+  assert.equal(status.shuttingDown, true);
+  saving.resolve();
+  assert.equal((await stopping.done).value?.shuttingDown, true);
+  assert.equal((await pc.status()).shuttingDown, true);
+  assert.equal(pc.powerOffs, 1);
+});
+
+test('stopping the server says that the PC stays on only when it is not shutting down', async (t) => {
+  const reply = { server: 'stopped', players: null, address: 'a:1', console: 'Saving worlds' };
+  let shuttingDown = false;
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ...reply, shuttingDown }), { status: 200 }));
+  const stop = () => MINECRAFT_TOOL_EXECUTORS.minecraft_server({ args: { action: 'stop' }, userCtx: {} });
+
+  assert.equal((await stop()).message, 'The server is stopped; the PC stays on.');
+  shuttingDown = true;
+  const stopped = await stop();
+  assert.equal(stopped.message, 'The server is stopped, and the PC is shutting down.');
+  assert.equal(stopped.pc, 'shutting_down');
+  assert.equal(stopped.console, 'Saving worlds');
+});
