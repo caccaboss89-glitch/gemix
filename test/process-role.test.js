@@ -139,7 +139,7 @@ test('a role is declared once, among the known ones, before env.js loads', () =>
   assert.equal(late.status, 0, late.stderr);
 });
 
-test('the PC agent entry point starts on its own variables and refuses a request without the token', { timeout: 30_000 }, async () => {
+test('the PC agent entry point starts on its own variables and refuses a request without the token', { timeout: 30_000 }, async (t) => {
   fs.writeFileSync(PC_AGENT_ENV.MINECRAFT_SERVER_SCRIPT, '');
   const port = await freePort();
   const child = spawn(process.execPath, [PC_AGENT], {
@@ -148,25 +148,25 @@ test('the PC agent entry point starts on its own variables and refuses a request
     stdio: ['ignore', 'pipe', 'pipe']
   });
   const exited = once(child, 'exit');
-  try {
-    let output = '';
-    await new Promise((resolve, reject) => {
-      const collect = chunk => {
-        output += chunk;
-        if (output.includes(`Listening on port ${port}`)) resolve();
-      };
-      child.stdout.on('data', collect);
-      child.stderr.on('data', collect);
-      child.once('error', reject);
-      child.once('exit', code => reject(new Error(`The agent exited with ${code}: ${output}`)));
-    });
-    const response = await fetch(`http://127.0.0.1:${port}/status`);
-    assert.equal(response.status, 401);
-    await response.body.cancel();
-  } finally {
+  // An after hook runs even when the test times out, so the child never outlives it.
+  t.after(async () => {
     child.kill();
     await exited;
-  }
+  });
+  let output = '';
+  await new Promise((resolve, reject) => {
+    const collect = chunk => {
+      output += chunk;
+      if (output.includes(`Listening on port ${port}`)) resolve();
+    };
+    child.stdout.on('data', collect);
+    child.stderr.on('data', collect);
+    child.once('error', reject);
+    child.once('exit', code => reject(new Error(`The agent exited with ${code}: ${output}`)));
+  });
+  const response = await fetch(`http://127.0.0.1:${port}/status`);
+  assert.equal(response.status, 401);
+  await response.body.cancel();
 });
 
 test('the PC agent entry point names the variable it misses', () => {
