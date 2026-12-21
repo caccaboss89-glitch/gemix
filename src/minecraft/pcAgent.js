@@ -13,10 +13,11 @@
 //   GET  /log       the server log since its last start
 //   POST /shutdown  stop the server, then turn the PC off
 //
-// Whoever asks, starts and shutdowns never overlap: starts asked together share
-// one launch, and a shutdown waits for the start being served, then has starts
-// and further shutdowns refused until the PC is off. They are let through again
-// if it fails, or if the PC is still on well after the countdown.
+// Whoever asks, starts, stops and shutdowns never overlap: starts asked together
+// share one launch and stops one `stop`, and a shutdown waits for the start being
+// served, then has starts and further shutdowns refused until the PC is off. They
+// are let through again if it fails, or if the PC is still on well after the
+// countdown.
 //
 // The script, server.properties and ddns.conf are read on every request, so
 // an edit to them needs no agent restart. Commands reach the server over RCON
@@ -124,8 +125,9 @@ function createAgentHandler({
   const logFile = path.join(serverDir, 'logs', 'latest.log');
   let spawnedAt = 0;
   let stopping = false;
-  /** The start being served, null when none is. */
+  /** The start and the stop being served, null when none is. */
   let currentStart = null;
+  let currentStop = null;
   /** Until when a shutdown has starts refused: Infinity while it is served, 0 once it has failed. */
   let shutdownHoldUntil = 0;
   /** Whether that shutdown has the server stopped and is turning the PC off. */
@@ -220,6 +222,8 @@ function createAgentHandler({
       throw new AgentError(409, 'stopping', 'The server is still stopping; start it once it is down.');
     }
     if (current.server !== 'stopped') return current;
+    // A stop still waiting to see the server exit would take the new one for it.
+    await currentStop?.catch(() => {});
     launch(scriptPath, serverDir, childEnv);
     spawnedAt = now();
     if (typeof body.requester === 'string' && body.requester.trim()) {
@@ -233,13 +237,19 @@ function createAgentHandler({
   }
 
   async function stop() {
+    // Stops asked while one is served get its outcome: a second `stop` would find RCON already closed.
+    currentStop ??= stopIfRunning().finally(() => { currentStop = null; });
+    return currentStop;
+  }
+
+  async function stopIfRunning() {
     const current = await status();
     if (current.server === 'stopped') return { ...current, console: '' };
     if (current.server === 'starting') {
       throw new AgentError(409, 'starting', 'The server is still starting; it can be stopped once it is up.');
     }
     const offset = logSize();
-    // Every stop that finds the server up sends `stop` again: a `stop` that never
+    // Every stop served with the server up sends `stop` again: a `stop` that never
     // took effect must not leave the server waiting for ever on the next attempt.
     stopping = true;
     try {
@@ -284,13 +294,11 @@ function createAgentHandler({
     shutdownHoldUntil = Infinity;
     poweringOff = false;
     try {
-      const current = await status();
-      let stopped = null;
-      if (current.server !== 'stopped') stopped = await stop();
+      const stopped = await stop();
       poweringOff = true;
       await powerOff();
       shutdownHoldUntil = now() + SHUTDOWN_HOLD_MS;
-      return { shuttingDown: true, console: stopped?.console || '' };
+      return { shuttingDown: true, console: stopped.console };
     } catch (err) {
       shutdownHoldUntil = 0;
       throw err;
