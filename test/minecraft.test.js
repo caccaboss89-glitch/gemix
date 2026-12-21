@@ -13,10 +13,11 @@ import test from 'node:test';
 import constants from '../src/config/constants.js';
 import envConfig from '../src/config/env.js';
 import { getToolsForUser, isDeferredTool } from '../src/ai/tools.js';
-import { createMinecraftController } from '../src/minecraft/controller.js';
+import { MinecraftError, createMinecraftController } from '../src/minecraft/controller.js';
 import { createAgentHandler } from '../src/minecraft/pcAgent.js';
 import { decodePackets, encodePacket, runRconCommand } from '../src/minecraft/rcon.js';
 import { magicPacket } from '../src/minecraft/wakeOnLan.js';
+import { MINECRAFT_TOOL_EXECUTORS } from '../src/tools/executors/minecraft.js';
 
 /** A fake RCON server: answers the login, then each command with its `replies` parts, one packet each. */
 async function fakeRconServer({ password, replies }) {
@@ -420,4 +421,376 @@ test('the Minecraft tools reach only listed players on WhatsApp, wait to be load
   envConfig.MINECRAFT_ENABLED = true;
   envConfig.MINECRAFT_AGENT_TOKEN = '';
   assert.ok(!toolNames(player).includes('minecraft_server'));
+});
+
+/** A promise the test settles by hand. */
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+/** Lets every continuation that is not held run. */
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+/** Follows a request the test is holding, so that its rejection is never left unhandled. */
+function track(promise) {
+  const request = { settled: false };
+  request.done = promise.then(
+    (value) => {
+      request.settled = true;
+      return { value };
+    },
+    (error) => {
+      request.settled = true;
+      return { error };
+    }
+  );
+  return request;
+}
+
+/**
+ * The agent's handler on a fake PC with its own clock. `pc.hold(step)` makes the
+ * next `probe`, `stop` command or `powerOff` wait until the test settles it.
+ */
+function agentOnFakePc({ javaRunning = false } = {}) {
+  const pc = {
+    javaRunning,
+    ignoresStop: false,
+    launches: 0,
+    powerOffs: 0,
+    notices: [],
+    clock: Date.parse('2026-10-14T15:00:00.000Z')
+  };
+  const held = new Map();
+  pc.hold = (step) => {
+    const gate = deferred();
+    held.set(step, gate);
+    return gate;
+  };
+  const pass = async (step) => {
+    const gate = held.get(step);
+    held.delete(step);
+    await gate?.promise;
+  };
+  pc.handle = createAgentHandler({
+    scriptPath: path.join(makeServerDir(), 'start.bat'),
+    childEnv: {},
+    probe: async () => {
+      await pass('probe');
+      return { javaRunning: pc.javaRunning };
+    },
+    rcon: async ({ command }) => {
+      if (command === 'stop') {
+        await pass('stop');
+        if (!pc.ignoresStop) pc.javaRunning = false;
+      }
+      return '';
+    },
+    launch: () => { pc.launches += 1; },
+    powerOff: async () => {
+      pc.powerOffs += 1;
+      await pass('powerOff');
+    },
+    notify: async (notice) => { pc.notices.push(notice); },
+    sleep: async (ms) => { pc.clock += ms; },
+    now: () => pc.clock
+  });
+  pc.start = body => pc.handle('POST', '/start', body);
+  pc.shutdown = () => pc.handle('POST', '/shutdown');
+  pc.status = () => pc.handle('GET', '/status');
+  return pc;
+}
+
+const REFUSED_AS_SHUTTING_DOWN = { code: 'shutting_down', status: 409 };
+
+test('two starts asked together launch the server once and both answer starting', async () => {
+  const together = agentOnFakePc();
+  const both = await Promise.all([together.start({ requester: 'Mario' }), together.start({ requester: 'Luigi' })]);
+  assert.deepEqual(both.map(reply => reply.server), ['starting', 'starting']);
+  assert.equal(together.launches, 1);
+  assert.equal(together.notices.length, 1);
+
+  const overlapping = agentOnFakePc();
+  const reading = overlapping.hold('probe');
+  const first = track(overlapping.start());
+  await settle();
+  const second = track(overlapping.start());
+  await settle();
+  reading.resolve();
+  assert.equal((await first.done).value?.server, 'starting');
+  assert.equal((await second.done).value?.server, 'starting');
+  assert.equal(overlapping.launches, 1);
+});
+
+test('a start that fails does not stand in the way of the next one', async () => {
+  const pc = agentOnFakePc();
+  const reading = pc.hold('probe');
+  const failing = track(pc.start());
+  await settle();
+  reading.reject(new Error('probe failed'));
+  assert.equal((await failing.done).error?.message, 'probe failed');
+  assert.equal((await pc.start()).server, 'starting');
+  assert.equal(pc.launches, 1);
+});
+
+test('a shutdown asked while a start is being served waits for it and is refused', async () => {
+  const pc = agentOnFakePc();
+  const reading = pc.hold('probe');
+  const starting = track(pc.start());
+  await settle();
+  const stopping = track(pc.shutdown());
+  await settle();
+  assert.equal(pc.powerOffs, 0);
+  assert.equal(stopping.settled, false);
+
+  reading.resolve();
+  assert.equal((await starting.done).value?.server, 'starting');
+  const { error } = await stopping.done;
+  assert.equal(error?.code, 'starting');
+  assert.equal(error.status, 409);
+  assert.equal(pc.launches, 1);
+  assert.equal(pc.powerOffs, 0);
+
+  // The refused shutdown holds nothing back.
+  assert.ok(!(await pc.status()).shuttingDown);
+  assert.equal((await pc.start()).server, 'starting');
+  assert.equal(pc.launches, 1);
+  pc.javaRunning = true;
+  assert.equal((await pc.shutdown()).shuttingDown, true);
+  assert.equal(pc.powerOffs, 1);
+});
+
+test('a shutdown waiting for a start that fails then turns the PC off', async () => {
+  const pc = agentOnFakePc();
+  const reading = pc.hold('probe');
+  const starting = track(pc.start());
+  await settle();
+  const stopping = track(pc.shutdown());
+  await settle();
+  assert.equal(pc.powerOffs, 0);
+
+  reading.reject(new Error('probe failed'));
+  assert.equal((await starting.done).error?.message, 'probe failed');
+  assert.equal((await stopping.done).value?.shuttingDown, true);
+  assert.equal(pc.launches, 0);
+  assert.equal(pc.powerOffs, 1);
+  await assert.rejects(pc.start(), REFUSED_AS_SHUTTING_DOWN);
+});
+
+test('of two shutdowns waiting for the same start only one turns the PC off', async () => {
+  const pc = agentOnFakePc();
+  const reading = pc.hold('probe');
+  const starting = track(pc.start());
+  await settle();
+  const first = track(pc.shutdown());
+  const second = track(pc.shutdown());
+  await settle();
+
+  reading.reject(new Error('probe failed'));
+  await starting.done;
+  const outcomes = [await first.done, await second.done];
+  assert.equal(pc.powerOffs, 1);
+  assert.equal(outcomes.filter(outcome => outcome.value?.shuttingDown).length, 1);
+  assert.deepEqual(outcomes.filter(outcome => outcome.error).map(outcome => outcome.error.code), ['shutting_down']);
+});
+
+test('a start that arrives after a shutdown is refused, even before the shutdown has read the state', async () => {
+  const together = agentOnFakePc();
+  const first = track(together.shutdown());
+  const second = track(together.start());
+  assert.equal((await second.done).error?.code, 'shutting_down');
+  assert.equal((await first.done).value?.shuttingDown, true);
+  assert.equal(together.launches, 0);
+  assert.equal(together.powerOffs, 1);
+
+  const pc = agentOnFakePc();
+  const reading = pc.hold('probe');
+  const stopping = track(pc.shutdown());
+  await settle();
+  await assert.rejects(pc.start(), REFUSED_AS_SHUTTING_DOWN);
+  reading.resolve();
+  assert.equal((await stopping.done).value?.shuttingDown, true);
+  assert.equal(pc.launches, 0);
+  assert.equal(pc.powerOffs, 1);
+});
+
+test('while a shutdown is stopping the server, starts and further shutdowns are refused', async () => {
+  const pc = agentOnFakePc({ javaRunning: true });
+  const saving = pc.hold('stop');
+  const stopping = track(pc.shutdown());
+  await settle();
+
+  assert.equal((await pc.status()).shuttingDown, true);
+  await assert.rejects(pc.start(), REFUSED_AS_SHUTTING_DOWN);
+  await assert.rejects(pc.shutdown(), REFUSED_AS_SHUTTING_DOWN);
+  assert.equal(pc.powerOffs, 0);
+
+  // The countdown is counted from the power-off, however long the server took to stop.
+  pc.clock += 110_000;
+  saving.resolve();
+  assert.equal((await stopping.done).value?.shuttingDown, true);
+  pc.clock += 15_000;
+  await assert.rejects(pc.start(), REFUSED_AS_SHUTTING_DOWN);
+  assert.equal(pc.launches, 0);
+  assert.equal(pc.powerOffs, 1);
+});
+
+test('while the power-off has not returned, starts and further shutdowns are refused', async () => {
+  const pc = agentOnFakePc();
+  const poweringOff = pc.hold('powerOff');
+  const stopping = track(pc.shutdown());
+  await settle();
+  assert.equal(pc.powerOffs, 1);
+
+  assert.equal((await pc.status()).shuttingDown, true);
+  await assert.rejects(pc.start(), REFUSED_AS_SHUTTING_DOWN);
+  await assert.rejects(pc.shutdown(), REFUSED_AS_SHUTTING_DOWN);
+  poweringOff.resolve();
+  assert.equal((await stopping.done).value?.shuttingDown, true);
+  assert.equal(pc.launches, 0);
+  assert.equal(pc.powerOffs, 1);
+});
+
+test('the agent holds starts back through the countdown, and lets them through if the PC stays on', async () => {
+  const pc = agentOnFakePc();
+  await pc.shutdown();
+
+  for (const elapsed of [0, 15_000]) {
+    pc.clock += elapsed;
+    const status = await pc.status();
+    assert.equal(status.server, 'stopped');
+    assert.equal(status.shuttingDown, true);
+    await assert.rejects(pc.start({ requester: 'Mario' }), REFUSED_AS_SHUTTING_DOWN);
+    await assert.rejects(pc.shutdown(), REFUSED_AS_SHUTTING_DOWN);
+  }
+  assert.equal(pc.launches, 0);
+  assert.equal(pc.powerOffs, 1);
+  assert.deepEqual(pc.notices, []);
+
+  pc.clock += 10 * 60 * 1000;
+  assert.ok(!(await pc.status()).shuttingDown);
+  assert.equal((await pc.start()).server, 'starting');
+  assert.equal(pc.launches, 1);
+  pc.javaRunning = true;
+  assert.equal((await pc.shutdown()).shuttingDown, true);
+  assert.equal(pc.powerOffs, 2);
+});
+
+test('a shutdown whose stop fails or times out lets starts through at once', async () => {
+  const pc = agentOnFakePc({ javaRunning: true });
+  const saving = pc.hold('stop');
+  const failing = track(pc.shutdown());
+  await settle();
+  await assert.rejects(pc.start(), REFUSED_AS_SHUTTING_DOWN);
+  saving.reject(new Error('connection reset'));
+  assert.equal((await failing.done).error?.message, 'connection reset');
+  assert.ok(!(await pc.status()).shuttingDown);
+  assert.equal((await pc.start()).server, 'running');
+
+  pc.ignoresStop = true;
+  await assert.rejects(pc.shutdown(), { code: 'stop_timeout', status: 504 });
+  assert.ok(!(await pc.status()).shuttingDown);
+  assert.equal((await pc.start()).server, 'running');
+  assert.equal(pc.powerOffs, 0);
+
+  pc.javaRunning = false;
+  assert.equal((await pc.start()).server, 'starting');
+  assert.equal(pc.launches, 1);
+});
+
+test('a shutdown whose power-off fails lets starts through at once', async () => {
+  const pc = agentOnFakePc();
+  const poweringOff = pc.hold('powerOff');
+  const failing = track(pc.shutdown());
+  await settle();
+  await assert.rejects(pc.start(), REFUSED_AS_SHUTTING_DOWN);
+  poweringOff.reject(new Error('access denied'));
+  assert.equal((await failing.done).error?.message, 'access denied');
+  assert.ok(!(await pc.status()).shuttingDown);
+  assert.equal((await pc.start()).server, 'starting');
+  assert.equal(pc.launches, 1);
+});
+
+test('a shutdown that cannot read the state leaves starts working', async () => {
+  const pc = agentOnFakePc();
+  const reading = pc.hold('probe');
+  const failing = track(pc.shutdown());
+  await settle();
+  reading.reject(new Error('probe failed'));
+  assert.equal((await failing.done).error?.message, 'probe failed');
+  assert.ok(!(await pc.status()).shuttingDown);
+  assert.equal((await pc.start()).server, 'starting');
+  assert.equal(pc.launches, 1);
+  assert.equal(pc.powerOffs, 0);
+});
+
+/** Matches the controller's own refusal of a PC that is shutting down, with `message`. */
+const shuttingDownRefusal = message => (error) => {
+  assert.ok(error instanceof MinecraftError);
+  assert.equal(error.code, 'shutting_down');
+  assert.equal(error.message, message);
+  return true;
+};
+
+test('the controller refuses to start, power on or shut down a PC that says it is shutting down', async () => {
+  for (const server of ['stopped', 'stopping', 'running']) {
+    let shuttingDown = true;
+    const requests = [];
+    let wakes = 0;
+    const controller = createMinecraftController({
+      agent: async (method, route) => {
+        requests.push(route);
+        if (route === '/status') return { server: shuttingDown ? server : 'running', players: null, address: 'a:1', shuttingDown };
+        return { server: 'starting', shuttingDown: true, console: '' };
+      },
+      wake: async () => { wakes += 1; },
+      sleep: async () => {}
+    });
+
+    assert.equal((await controller.status()).pc.shuttingDown, true);
+    await assert.rejects(
+      controller.start({ isAdmin: true }),
+      shuttingDownRefusal('The PC is shutting down; it can be started again once it is off.'),
+      server
+    );
+    await assert.rejects(
+      controller.powerOn(),
+      shuttingDownRefusal('The PC is shutting down; it can be turned on again once it is off.'),
+      server
+    );
+    await assert.rejects(controller.shutdown(), shuttingDownRefusal('The PC is already shutting down.'), server);
+    assert.deepEqual(requests.filter(route => route !== '/status'), [], server);
+    assert.equal(wakes, 0);
+
+    // A refusal leaves nothing behind in the controller.
+    shuttingDown = false;
+    assert.equal((await controller.start()).pc.server, 'running');
+    assert.equal((await controller.powerOn()).woken, false);
+    assert.equal((await controller.shutdown()).outcome, 'shutting_down');
+  }
+});
+
+/** What both power tools tell the model about the PC when its agent answers `/status` with `reply`. */
+async function powerToolMessages(t, reply) {
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(reply), { status: 200 }));
+  const call = tool => MINECRAFT_TOOL_EXECUTORS[tool]({ args: { action: 'status' }, userCtx: {} });
+  return {
+    server: (await call('minecraft_server')).message,
+    pc: (await call('pc_power')).message
+  };
+}
+
+test('both power tools tell the model that the PC is shutting down', async (t) => {
+  const messages = await powerToolMessages(t, { server: 'stopped', players: null, address: 'a:1', shuttingDown: true });
+  assert.deepEqual(messages, { server: 'The PC is shutting down.', pc: 'The PC is shutting down.' });
+});
+
+test('an agent that does not report shuttingDown is a PC that is on', async (t) => {
+  const messages = await powerToolMessages(t, { server: 'stopped', players: null, address: 'a:1' });
+  assert.deepEqual(messages, { server: 'The server is stopped. Players join at a:1.', pc: 'The PC is on.' });
 });
