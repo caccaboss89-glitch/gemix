@@ -401,13 +401,13 @@ test('the Minecraft tools reach only listed players, wait to be loaded, and only
   t.after(() => Object.assign(envConfig, saved));
 
   const toolNames = ctx => getToolsForUser(ctx).map(tool => tool.function?.name);
-  const player = { isActiveMember: false, isMinecraftPlayer: true, platform: constants.PLATFORM_WA_DEDICATED, isGroup: true };
+  const player = { isVip: false, isMinecraftPlayer: true, platform: constants.PLATFORM_WA_DEDICATED, isGroup: true };
   assert.ok(toolNames(player).includes('minecraft_server'));
   assert.ok(toolNames(player).includes('minecraft_command'));
   assert.ok(isDeferredTool('minecraft_server') && isDeferredTool('minecraft_command'));
   assert.ok(isDeferredTool('pc_power'));
   assert.ok(!toolNames(player).includes('pc_power'));
-  const admin = { ...player, isActiveMember: true, isAdmin: true, isMinecraftPlayer: false };
+  const admin = { ...player, isVip: true, isAdmin: true, isMinecraftPlayer: false };
   assert.ok(toolNames(admin).includes('pc_power'));
   assert.ok(!toolNames(admin).includes('minecraft_server'));
   assert.ok(toolNames({ ...admin, isMinecraftPlayer: true }).includes('minecraft_server'));

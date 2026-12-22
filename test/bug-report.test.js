@@ -13,7 +13,7 @@ test('bug reports are written atomically as immutable JSON records', (t) => {
 
   const stored = recordBugReport({
     description: 'search_web returned an impossible shape',
-    context: { requestId: 'req-1', platform: 'whatsapp_dedicated', userId: 'user-1', isActiveMember: true }
+    context: { requestId: 'req-1', platform: 'whatsapp_dedicated', userId: 'user-1', isVip: true }
   }, {
     directory: root,
     now: () => Date.parse('2026-08-27T10:00:00.000Z'),
@@ -27,7 +27,7 @@ test('bug reports are written atomically as immutable JSON records', (t) => {
   assert.equal(payload.report_id, stored.reportId);
   assert.equal(payload.description, 'search_web returned an impossible shape');
   assert.equal(payload.context.request_id, 'req-1');
-  assert.equal(payload.context.is_active_member, true);
+  assert.equal(payload.context.is_vip, true);
 });
 
 test('privacy deletion removes only reports attributable to the caller or chat', (t) => {

@@ -9,7 +9,7 @@
 // with the usual temp-link fallback for what WhatsApp will not carry directly.
 
 import { sendWhatsAppDirect, normalizePhoneToJid  } from './whatsappSender.js';
-import { resolveActiveMemberByName, findMemberByWa  } from '../config/members.js';
+import { resolveVipByName, findVipByWa  } from '../config/vips.js';
 import { stripOutgoingDeliveryArtifacts  } from '../utils/text.js';
 import { prependOutboundAttribution } from '../utils/outboundAttribution.js';
 import { sendAttachmentsWithFallback  } from '../utils/attachmentFallback.js';
@@ -34,8 +34,8 @@ const MISSING_RECIPIENT_ERROR =
 
 /**
  * Resolve the target JID.
- * Admin: external phone, or a member by name. Active member: other members by
- * name only. Never the current chat.
+ * Admin: external phone, or a VIP by name. VIP: other VIPs by name only. Never
+ * the current chat.
  */
 function _resolveTargetJid(args, userCtx) {
   const recipientPhone = args.recipient?.phone;
@@ -48,21 +48,21 @@ function _resolveTargetJid(args, userCtx) {
       return { error: { success: false, error: err.message } };
     }
   }
-  if (recipientName && (userCtx.isAdmin || userCtx.isActiveMember)) {
-    const resolved = resolveActiveMemberByName(recipientName);
+  if (recipientName && (userCtx.isAdmin || userCtx.isVip)) {
+    const resolved = resolveVipByName(recipientName);
     if (!resolved.ok) return { error: { success: false, error: resolved.error } };
-    return { jid: resolved.member.wa, display: resolved.member.name };
+    return { jid: resolved.vip.wa, display: resolved.vip.name };
   }
   return { error: { success: false, error: MISSING_RECIPIENT_ERROR } };
 }
 
-/** Recipient record for the sent-message log, enriched with member data when known. */
+/** Recipient record for the sent-message log, enriched with VIP data when known. */
 function _sentRecipient(target) {
   const digits = String(target.jid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-  const member = digits ? findMemberByWa(`${digits}@c.us`) : null;
+  const vip = digits ? findVipByWa(`${digits}@c.us`) : null;
   return {
     phone: digits || null,
-    email: member ? member.email || null : null,
+    email: vip ? vip.email || null : null,
     display: target.display || (digits ? `+${digits}` : 'unknown')
   };
 }
@@ -172,7 +172,7 @@ async function sendWhatsAppTool(args, userCtx, deliveryCtx) {
   if (!text) {
     return {
       success: false,
-      error: 'Could not identify the active member requesting this WhatsApp message.'
+      error: 'Could not identify the VIP requesting this WhatsApp message.'
     };
   }
   const { attachments, missing, missingNote } = resolveOutboundAttachments(args.attachments, userCtx);

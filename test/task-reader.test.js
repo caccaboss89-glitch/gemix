@@ -58,7 +58,7 @@ test('readTasks exposes personal and group reminders as stable records', async (
   const result = await readTasks(personalId, groupId, true, {
     waJid: '393331234567@c.us',
     isAdmin: false,
-    isActiveMember: false
+    isVip: false
   });
 
   assert.equal(result.success, true);

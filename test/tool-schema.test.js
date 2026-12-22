@@ -193,7 +193,7 @@ test('catalog schemas formalize their documented portable limits', () => {
   );
   assert.match(
     validateToolArgs({
-      recipient: { name: 'Fixture Member' },
+      recipient: { name: 'Fixture VIP' },
       message: 'test',
       attachments: ['https://video.twimg.com/file.mp4']
     }, whatsapp),
@@ -252,9 +252,9 @@ test('every offered function tool uses only the provider-portable input-schema s
         constants.PLATFORM_WA_PERSONAL
       ]) {
         for (const isGroup of [false, true]) {
-          for (const isActiveMember of [false, true]) {
+          for (const isVip of [false, true]) {
             for (const isAdmin of [false, true]) {
-              const tools = getToolsForUser({ platform, isGroup, isActiveMember, isAdmin });
+              const tools = getToolsForUser({ platform, isGroup, isVip, isAdmin });
               for (const tool of tools.filter(candidate => candidate.type === 'function')) {
                 assertPortableInputSchema(
                   tool.function.parameters,

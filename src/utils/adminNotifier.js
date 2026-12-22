@@ -6,7 +6,7 @@
 // sending one.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { ACTIVE_MEMBERS } from '../config/members.js';
+import { VIPS } from '../config/vips.js';
 import { ADMIN_ERROR_PREFIX } from '../config/systemMessages.js';
 
 const COOLDOWN_MS = 5 * 60 * 1000;
@@ -55,7 +55,7 @@ class AdminNotifier {
     this.now = typeof opts.now === 'function' ? opts.now : () => Date.now();
     this.getAdmin = typeof opts.getAdmin === 'function'
       ? opts.getAdmin
-      : () => ACTIVE_MEMBERS.find(member => member.admin);
+      : () => VIPS.find(vip => vip.admin);
   }
 
   setClient(waClient) {

@@ -15,7 +15,7 @@ async function _scheduleTasks({ args, userCtx }) {
     userId: userCtx.userId,
     userName: userCtx.userName,
     waJid: userCtx.waJid,
-    isActiveMember: userCtx.isActiveMember,
+    isVip: userCtx.isVip,
     isAdmin: userCtx.isAdmin,
     isGroup: userCtx.isGroup,
     groupId: userCtx.groupId
@@ -31,7 +31,7 @@ async function _readTasks({ args, userCtx }) {
   }
   return readTasks(userCtx.taskFileId, groupFileId, includeGroup, {
     isAdmin: userCtx.isAdmin,
-    isActiveMember: userCtx.isActiveMember,
+    isVip: userCtx.isVip,
     waJid: userCtx.waJid
   }, { limit: args.limit, cursor: args.cursor });
 }

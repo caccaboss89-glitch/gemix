@@ -1,6 +1,6 @@
 // scripts/prompt-dumps/cases.js
 //
-// The prompt-dump corpus: one entry per platform / membership / runtime-state
+// The prompt-dump corpus: one entry per platform / VIP status / runtime-state
 // combination whose prompt we want on disk and under validation.
 //
 // Every case is a plain handler-shaped ctx. Cases without explicit `settings`
@@ -12,37 +12,37 @@
 // selects.
 
 import constants from '../../src/config/constants.js';
-import { ADMIN_NAME } from '../../src/config/members.js';
+import { ADMIN_NAME } from '../../src/config/vips.js';
 
 const { PLATFORM_WA_PERSONAL, PLATFORM_WA_DEDICATED } = constants;
 const ADMIN_FIRST_NAME = (ADMIN_NAME || 'Test Admin').split(/\s+/)[0];
 
-const ACTIVE = {
-  isActiveMember: true,
+const VIP_ADMIN = {
+  isVip: true,
   isAdmin: true,
-  member: { name: ADMIN_NAME, wa: 'admin@c.us', email: 'a@test.it', admin: true },
+  vip: { name: ADMIN_NAME, wa: 'admin@c.us', email: 'a@test.it', admin: true },
   taskFileId: 'member_test_admin'
 };
-const ACTIVE_NON_ADMIN = {
-  isActiveMember: true,
+const VIP_NON_ADMIN = {
+  isVip: true,
   isAdmin: false,
-  member: { name: 'Member User', wa: 'member@c.us', email: 'm@test.it' },
+  vip: { name: 'Member User', wa: 'member@c.us', email: 'm@test.it' },
   taskFileId: 'member_test_member'
 };
-const NON_ACTIVE = {
-  isActiveMember: false,
+const NON_VIP = {
+  isVip: false,
   isAdmin: false,
-  member: null,
+  vip: null,
   taskFileId: 'wa_3999999999'
 };
-const NON_ACTIVE_PLAYER = {
-  ...NON_ACTIVE,
+const NON_VIP_PLAYER = {
+  ...NON_VIP,
   isMinecraftPlayer: true,
   taskFileId: 'wa_3999999998'
 };
 
 /** Stable, non-sensitive roster used by the offline prompt corpus. */
-const MOCK_ACTIVE_MEMBERS = [
+const MOCK_VIPS = [
   {
     name: ADMIN_NAME,
     nicks: ['test-admin'],
@@ -83,35 +83,35 @@ const EMPTY_WORKSPACE = Object.freeze({
 
 const CASES = {
   1: {
-    label: 'WA personal — admin/active, baseline',
+    label: 'WA personal — admin/VIP, baseline',
     ctx: {
       platform: PLATFORM_WA_PERSONAL,
       isGroup: false,
       chatId: 'personal_chat@test',
       userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
+      userIdentity: VIP_ADMIN,
       userWorkspace: EMPTY_WORKSPACE
     }
   },
   2: {
-    label: 'WA personal — non-active caller',
+    label: 'WA personal — non-VIP caller',
     ctx: {
       platform: PLATFORM_WA_PERSONAL,
       isGroup: false,
       chatId: 'personal_chat@test',
       userName: 'Guest User',
-      userIdentity: NON_ACTIVE,
+      userIdentity: NON_VIP,
       userWorkspace: EMPTY_WORKSPACE
     }
   },
   3: {
-    label: 'WA personal — non-admin active caller (roster names only)',
+    label: 'WA personal — non-admin VIP caller (roster names only)',
     ctx: {
       platform: PLATFORM_WA_PERSONAL,
       isGroup: false,
       chatId: 'personal_chat@test',
       userName: 'Member User',
-      userIdentity: ACTIVE_NON_ADMIN,
+      userIdentity: VIP_NON_ADMIN,
       userWorkspace: EMPTY_WORKSPACE
     }
   },
@@ -122,7 +122,7 @@ const CASES = {
       isGroup: false,
       chatId: 'personal_chat@test',
       userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
+      userIdentity: VIP_ADMIN,
       settings: {
         language: 'es-ES',
         memory: 'Rispondi sempre in spagnolo per test.',
@@ -138,7 +138,7 @@ const CASES = {
       isGroup: false,
       chatId: 'personal_chat@test',
       userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
+      userIdentity: VIP_ADMIN,
       userWorkspace: {
         state: 'ready',
         total: 2,
@@ -149,25 +149,25 @@ const CASES = {
     }
   },
   6: {
-    label: 'WA dedicated private — xAI active',
+    label: 'WA dedicated private — xAI VIP',
     deployment: { provider: 'xai', cloudflare: true },
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
       isGroup: false,
       chatId: 'wa_priv@test',
       userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
+      userIdentity: VIP_ADMIN,
       userWorkspace: EMPTY_WORKSPACE
     }
   },
   7: {
-    label: 'WA dedicated private — non-active',
+    label: 'WA dedicated private — non-VIP',
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
       isGroup: false,
       chatId: 'wa_priv@test',
       userName: 'Guest',
-      userIdentity: NON_ACTIVE,
+      userIdentity: NON_VIP,
       userWorkspace: EMPTY_WORKSPACE
     }
   },
@@ -179,7 +179,7 @@ const CASES = {
       isGroup: false,
       chatId: 'wa_priv@test',
       userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
+      userIdentity: VIP_ADMIN,
       settings: {
         voice: 'female',
         effort: 'low',
@@ -190,7 +190,7 @@ const CASES = {
     }
   },
   9: {
-    label: 'WA dedicated group — xAI active',
+    label: 'WA dedicated group — xAI VIP',
     deployment: { provider: 'xai', cloudflare: true },
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
@@ -199,13 +199,13 @@ const CASES = {
       groupName: 'Test Group',
       chatId: 'grp@test.g.us',
       userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
+      userIdentity: VIP_ADMIN,
       userWorkspace: EMPTY_WORKSPACE,
       groupParticipants: MOCK_GROUP_PARTICIPANTS
     }
   },
   10: {
-    label: 'WA dedicated group — non-active',
+    label: 'WA dedicated group — non-VIP',
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
       isGroup: true,
@@ -213,13 +213,13 @@ const CASES = {
       groupName: 'Test Group',
       chatId: 'grp@test.g.us',
       userName: 'Guest',
-      userIdentity: NON_ACTIVE,
+      userIdentity: NON_VIP,
       userWorkspace: EMPTY_WORKSPACE,
       groupParticipants: MOCK_GROUP_PARTICIPANTS
     }
   },
   11: {
-    label: 'WA dedicated group — non-admin active (roster names only)',
+    label: 'WA dedicated group — non-admin VIP (roster names only)',
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
       isGroup: true,
@@ -227,19 +227,19 @@ const CASES = {
       groupName: 'Test Group',
       chatId: 'grp@test.g.us',
       userName: 'Member User',
-      userIdentity: ACTIVE_NON_ADMIN,
+      userIdentity: VIP_NON_ADMIN,
       userWorkspace: EMPTY_WORKSPACE,
       groupParticipants: MOCK_GROUP_PARTICIPANTS
     }
   },
   12: {
-    label: 'WA dedicated private — non-admin active (media quota, no phone field)',
+    label: 'WA dedicated private — non-admin VIP (media quota, no phone field)',
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
       isGroup: false,
       chatId: 'wa_priv@test',
       userName: 'Member User',
-      userIdentity: ACTIVE_NON_ADMIN,
+      userIdentity: VIP_NON_ADMIN,
       userWorkspace: EMPTY_WORKSPACE
     }
   },
@@ -250,7 +250,7 @@ const CASES = {
       isGroup: false,
       chatId: 'wa_priv@test',
       userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
+      userIdentity: VIP_ADMIN,
       settings: {
         voice: 'female',
         memory: 'Sto pianificando il piano di allenamento del mese.',
@@ -272,7 +272,7 @@ const CASES = {
       isGroup: false,
       chatId: 'wa_priv@test',
       userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
+      userIdentity: VIP_ADMIN,
       userWorkspace: EMPTY_WORKSPACE
     }
   },
@@ -287,14 +287,14 @@ const CASES = {
       isGroup: false,
       chatId: 'wa_priv@test',
       userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
+      userIdentity: VIP_ADMIN,
       userWorkspace: EMPTY_WORKSPACE
     }
   },
-  // A listed Minecraft player who is not an active member: the server tools
-  // follow the player list, not membership, and stay deferred.
+  // A listed Minecraft player who is not a VIP: the server tools follow the
+  // player list, not VIP status, and stay deferred.
   16: {
-    label: 'WA dedicated group — non-active Minecraft player',
+    label: 'WA dedicated group — non-VIP Minecraft player',
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
       isGroup: true,
@@ -302,7 +302,7 @@ const CASES = {
       groupName: 'Test Group',
       chatId: 'grp@test.g.us',
       userName: 'Player User',
-      userIdentity: NON_ACTIVE_PLAYER,
+      userIdentity: NON_VIP_PLAYER,
       userWorkspace: EMPTY_WORKSPACE,
       groupParticipants: MOCK_GROUP_PARTICIPANTS
     }
@@ -316,10 +316,10 @@ const CASES = {
       isGroup: false,
       chatId: 'wa_priv@test',
       userName: ADMIN_NAME,
-      userIdentity: { ...ACTIVE, isMinecraftPlayer: true },
+      userIdentity: { ...VIP_ADMIN, isMinecraftPlayer: true },
       userWorkspace: EMPTY_WORKSPACE
     }
   }
 };
 
-export { CASES, MOCK_ACTIVE_MEMBERS };
+export { CASES, MOCK_VIPS };

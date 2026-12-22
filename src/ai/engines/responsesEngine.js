@@ -47,7 +47,7 @@ function _createRoundPreparation(ctx, prepared, input) {
   return () => {
     const tools = getToolsForUser({
       ...userCtx,
-      isActiveMember: ctx.userIdentity.isActiveMember,
+      isVip: ctx.userIdentity.isVip,
       isAdmin: Boolean(ctx.userIdentity.isAdmin)
     });
     const nextFp = toolsFingerprint(tools);

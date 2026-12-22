@@ -40,7 +40,7 @@ function taskContext(fileId) {
     userId: 'test-user',
     userName: 'Test User',
     waJid: '393331234567@c.us',
-    isActiveMember: false,
+    isVip: false,
     isAdmin: false,
     isGroup: false,
     groupId: null

@@ -127,16 +127,16 @@ async function prepareTurn(ctx, ui) {
   }
 
   const userCtx = {
-    isActiveMember: ui.isActiveMember,
+    isVip: ui.isVip,
     isAdmin: Boolean(ui.isAdmin),
     isMinecraftPlayer: Boolean(ui.isMinecraftPlayer),
-    member: ui.member,
+    vip: ui.vip,
     taskFileId: ui.taskFileId,
     settingsFileId,
     userId: ctx.userId,
     userName: ctx.userName,
-    waJid: ctx.waJid || (ui.member ? ui.member.wa : null),
-    email: ui.member ? ui.member.email : null,
+    waJid: ctx.waJid || (ui.vip ? ui.vip.wa : null),
+    email: ui.vip ? ui.vip.email : null,
     isGroup: ctx.isGroup,
     groupId: ctx.groupId,
     chatId: ctx.chatId || null,

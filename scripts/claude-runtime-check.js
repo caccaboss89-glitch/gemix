@@ -311,7 +311,7 @@ function checkToolUseIds(seen) {
 }
 
 function identity(id, name) {
-  return { isActiveMember: true, isAdmin: true, member: { name, admin: true }, taskFileId: id };
+  return { isVip: true, isAdmin: true, vip: { name, admin: true }, taskFileId: id };
 }
 
 const contexts = [];
@@ -413,9 +413,9 @@ try {
 
   // Dedicated WhatsApp group: someone writes while the first tool round runs.
   const group = chat({
-    platform: PLATFORM_WA_DEDICATED, isGroup: true, userId: `${RUN_ID}-member@c.us`,
+    platform: PLATFORM_WA_DEDICATED, isGroup: true, userId: `${RUN_ID}-vip@c.us`,
     groupId: `${RUN_ID}@g.us`, groupName: 'Runtime Check', chatId: `${RUN_ID}@g.us`,
-    userName: 'Alice', userIdentity: identity(`${RUN_ID}-member`, 'Alice'),
+    userName: 'Alice', userIdentity: identity(`${RUN_ID}-vip`, 'Alice'),
     groupParticipants: [
       { number: '393331234567', name: 'Alice', isGemix: false },
       { number: '393339876543', name: 'Bob', isGemix: false },

@@ -25,7 +25,7 @@ const log = createLogger('ToolRound');
 
 function _unavailableMessage(toolName, ctx) {
   return toolUnavailableMessage(toolName, {
-    isActiveMember: Boolean(ctx.userIdentity?.isActiveMember)
+    isVip: Boolean(ctx.userIdentity?.isVip)
   });
 }
 

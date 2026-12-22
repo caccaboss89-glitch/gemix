@@ -86,7 +86,7 @@ async function withProvider(provider, fn) {
 
 function effortSchema() {
   const tools = getToolsForUser({
-    isActiveMember: true,
+    isVip: true,
     isAdmin: false,
     platform: constants.PLATFORM_WA_DEDICATED,
     isGroup: false
@@ -177,7 +177,7 @@ test('the voice preference is the same two genders on every provider', async () 
   for (const provider of ['chatgpt', 'xai']) {
     await withProvider(provider, async () => {
       const tools = getToolsForUser({
-        isActiveMember: true,
+        isVip: true,
         isAdmin: false,
         platform: constants.PLATFORM_WA_DEDICATED,
         isGroup: false
@@ -195,13 +195,13 @@ test('the voice preference is the same two genders on every provider', async () 
 test('text-only chats hide voice preferences and use text-only default memory', async () => {
   await withProvider('xai', async () => {
     const personalTools = getToolsForUser({
-      isActiveMember: true,
+      isVip: true,
       isAdmin: false,
       platform: constants.PLATFORM_WA_PERSONAL,
       isGroup: false
     });
     const dedicatedTools = getToolsForUser({
-      isActiveMember: true,
+      isVip: true,
       isAdmin: false,
       platform: constants.PLATFORM_WA_DEDICATED,
       isGroup: false
@@ -299,7 +299,7 @@ test('with USER_EFFORT_CHOICE off, effort is hidden, refused and pinned to the p
     await withEffortChoice(false, async () => {
       assert.equal(effortSchema(), undefined);
       const tool = getToolsForUser({
-        isActiveMember: true,
+        isVip: true,
         isAdmin: false,
         platform: constants.PLATFORM_WA_DEDICATED,
         isGroup: false

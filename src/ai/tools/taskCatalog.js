@@ -1,6 +1,6 @@
 // src/ai/tools/taskCatalog.js
 //
-// Scheduled-reminder schemas. These builders vary by membership, admin status
+// Scheduled-reminder schemas. These builders vary by VIP status, admin status
 // and WhatsApp group context; execution lives in the matching task domain.
 
 import constants from '../../config/constants.js';
@@ -9,7 +9,7 @@ import { makeTool } from './schema.js';
 const LOCAL_WALL_CLOCK_PATTERN = '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$';
 const E164_PHONE_PATTERN = '^\\+[1-9][0-9]{7,14}$';
 
-function _scheduleWhatsappProperties(isActiveMember, isAdmin, isWhatsAppGroup, here) {
+function _scheduleWhatsappProperties(isVip, isAdmin, isWhatsAppGroup, here) {
   if (isAdmin) {
     const properties = {};
     if (isWhatsAppGroup) {
@@ -24,14 +24,14 @@ function _scheduleWhatsappProperties(isActiveMember, isAdmin, isWhatsAppGroup, h
     }
     properties.recipient = {
       type: 'object',
-      description: `Private recipient: exactly one of external phone or active-member name. Omit to use the ${here}; explicitly naming the caller is equivalent to a self-reminder.${isWhatsAppGroup ? ' For group delivery, toGroup takes precedence and this recipient is ignored.' : ''}`,
+      description: `Private recipient: exactly one of external phone or VIP name. Omit to use the ${here}; explicitly naming the caller is equivalent to a self-reminder.${isWhatsAppGroup ? ' For group delivery, toGroup takes precedence and this recipient is ignored.' : ''}`,
       properties: {
         phone: {
           type: 'string',
           pattern: E164_PHONE_PATTERN,
           description: 'External recipient phone with country code (e.g. +393XXXXXXXXX). Use either phone or name.'
         },
-        name: { type: 'string', minLength: 1, description: 'Active member name. Use either name or phone.' }
+        name: { type: 'string', minLength: 1, description: 'VIP name. Use either name or phone.' }
       }
     };
     return properties;
@@ -41,15 +41,15 @@ function _scheduleWhatsappProperties(isActiveMember, isAdmin, isWhatsAppGroup, h
   if (isWhatsAppGroup) {
     properties.toGroup = { type: 'boolean', description: 'Send this reminder to the current group.' };
   }
-  if (isActiveMember) {
+  if (isVip) {
     properties.toPrivate = {
       type: 'boolean',
       description: 'Send this reminder as a private message (to recipient if set, otherwise to the current user).'
     };
     properties.recipient = {
       type: 'object',
-      description: 'Active member to remind. Omit with toPrivate for a private self-reminder; set it when reminding someone else.',
-      properties: { name: { type: 'string', minLength: 1, description: 'Active member name to remind.' } },
+      description: 'VIP to remind. Omit with toPrivate for a private self-reminder; set it when reminding someone else.',
+      properties: { name: { type: 'string', minLength: 1, description: 'VIP name to remind.' } },
       required: ['name']
     };
   } else if (isWhatsAppGroup) {
@@ -58,14 +58,14 @@ function _scheduleWhatsappProperties(isActiveMember, isAdmin, isWhatsAppGroup, h
   return properties;
 }
 
-function buildScheduleTasksTool(isActiveMember, isAdmin, isWhatsAppGroup, isPersonalChat = false) {
-  const canTargetOthers = isAdmin || isActiveMember;
+function buildScheduleTasksTool(isVip, isAdmin, isWhatsAppGroup, isPersonalChat = false) {
+  const canTargetOthers = isAdmin || isVip;
   // Where a reminder with no destination lands. On the personal account that is
   // never this chat: the dedicated account delivers it to the caller.
   const here = isWhatsAppGroup
     ? 'current group'
     : (isPersonalChat ? 'caller\'s private chat with the dedicated GemiX account' : 'current chat');
-  const waProps = _scheduleWhatsappProperties(isActiveMember, isAdmin, isWhatsAppGroup, here);
+  const waProps = _scheduleWhatsappProperties(isVip, isAdmin, isWhatsAppGroup, here);
   const contentSuffix = ' Phrase it as the message that arrives at that moment: "remind me to go to the gym tomorrow at 6pm" '
     + 'becomes "Time to go to the gym!", never "Remember to go to the gym tomorrow". '
     + 'WhatsApp formatting only — no Markdown links.';
@@ -116,7 +116,7 @@ function buildScheduleTasksTool(isActiveMember, isAdmin, isWhatsAppGroup, isPers
       description: isAdmin
         ? (isWhatsAppGroup
           ? 'For everyone in this group, set toGroup=true; it takes precedence if recipient is also present. For a private reminder, set toPrivate=true and recipient only when it is for someone else.'
-          : `Delivery destination. Omit = ${here}. Set recipient = private reminder to that member or phone.`)
+          : `Delivery destination. Omit = ${here}. Set recipient = private reminder to that VIP or phone.`)
         : (canTargetOthers
           ? (isWhatsAppGroup
             ? 'Destination. Omit = current group. For a private reminder set toPrivate; add recipient to send it to someone else (without recipient it goes to the current user).'
@@ -130,10 +130,10 @@ function buildScheduleTasksTool(isActiveMember, isAdmin, isWhatsAppGroup, isPers
     name: 'schedule_tasks',
     description: isAdmin
       ? (isWhatsAppGroup
-        ? 'Schedule WhatsApp reminders for this group, the current chat, active members or external contacts. For everyone in this group, set whatsapp.toGroup=true; it takes precedence if recipient is also present. For a private DM, use whatsapp.toPrivate and set recipient only when it is for someone else. Each item creates one destination-specific reminder or recurrence. Writes are atomic per task file and independent across files. A reminder created for someone else is stored under your own task file, not theirs: only you see and can remove it, with read_my_tasks / remove_my_tasks. Returns count, tasks, ids, indexed results, errors and retry_failed_indices.'
-        : `Schedule WhatsApp reminders for the ${here}, active members or external contacts; set recipient whenever the target is someone else. Each item creates one destination-specific reminder or recurrence. Writes are atomic per task file and independent across files. A reminder created for someone else is stored under your own task file, not theirs: only you see and can remove it, with read_my_tasks / remove_my_tasks. Returns count, tasks, ids, indexed results, errors and retry_failed_indices.`)
-      : isActiveMember
-        ? `Schedule WhatsApp reminders for the ${here} or other active members; set recipient whenever the target is someone else. Each item creates one destination-specific reminder or recurrence. Writes are atomic per task file and independent across files. A reminder created for someone else is stored under your own task file, not theirs: only you see and can remove it, with read_my_tasks / remove_my_tasks. Returns count, tasks, ids, indexed results, errors and retry_failed_indices.`
+        ? 'Schedule WhatsApp reminders for this group, the current chat, VIPs or external contacts. For everyone in this group, set whatsapp.toGroup=true; it takes precedence if recipient is also present. For a private DM, use whatsapp.toPrivate and set recipient only when it is for someone else. Each item creates one destination-specific reminder or recurrence. Writes are atomic per task file and independent across files. A reminder created for someone else is stored under your own task file, not theirs: only you see and can remove it, with read_my_tasks / remove_my_tasks. Returns count, tasks, ids, indexed results, errors and retry_failed_indices.'
+        : `Schedule WhatsApp reminders for the ${here}, VIPs or external contacts; set recipient whenever the target is someone else. Each item creates one destination-specific reminder or recurrence. Writes are atomic per task file and independent across files. A reminder created for someone else is stored under your own task file, not theirs: only you see and can remove it, with read_my_tasks / remove_my_tasks. Returns count, tasks, ids, indexed results, errors and retry_failed_indices.`)
+      : isVip
+        ? `Schedule WhatsApp reminders for the ${here} or other VIPs; set recipient whenever the target is someone else. Each item creates one destination-specific reminder or recurrence. Writes are atomic per task file and independent across files. A reminder created for someone else is stored under your own task file, not theirs: only you see and can remove it, with read_my_tasks / remove_my_tasks. Returns count, tasks, ids, indexed results, errors and retry_failed_indices.`
         : `Schedule ${isWhatsAppGroup ? 'WhatsApp reminders for the current group, or for the caller alone in a private DM' : `personal WhatsApp reminders for the ${here}`}. Items are independent and writes are atomic per task file. Returns count, tasks, ids, indexed results, errors and retry_failed_indices.`,
     properties: {
       tasks: {

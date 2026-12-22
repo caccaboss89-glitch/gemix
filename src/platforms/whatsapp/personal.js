@@ -133,7 +133,7 @@ async function onPersonalMessage(msg) {
   log.info('\nIncoming message');
   log.info(`   User: ${userName}${msg.fromMe ? ' (YOU)' : ''}`);
   log.info(`   Payload: textChars=${String(msg.body || '').length}, media=${Boolean(msg.hasMedia)}`);
-  log.info(`   Active member: ${userIdentity.isActiveMember}`);
+  log.info(`   VIP: ${userIdentity.isVip}`);
 
   const messageKey = _waMessageKey(msg);
   if (!messageKey) log.warn('   WA personal message without stable key — may duplicate in history');

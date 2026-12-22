@@ -4,7 +4,7 @@
 // wrappers, and results are returned as plain objects so the dispatcher
 // serializes a fixed JSON `{ success, message?, error?, ... }` envelope.
 //
-// read_sent_messages tool: lets an active member (or admin) confirm what GemiX
+// read_sent_messages tool: lets a VIP (or admin) confirm what GemiX
 // previously submitted to outbound services for OTHER people on their behalf,
 // on WhatsApp and/or
 // email. Results are grouped by recipient. Any files that were attached are
@@ -12,10 +12,10 @@
 // `attachments/<name>` path the model can open with read_file — images also
 // come back inline. Files that can no longer be retrieved are flagged expired.
 //
-// Scope guard: an active non-admin caller can only look up other active
-// members (mirrors the send tools). Admin may look up any number.
+// Scope guard: a non-admin VIP can only look up other VIPs (mirrors the send
+// tools). Admin may look up any number.
 
-import { resolveActiveMemberByName, findMemberByWa, findMemberByEmail  } from '../config/members.js';
+import { resolveVipByName, findVipByWa, findVipByEmail  } from '../config/vips.js';
 import { normalizePhoneToJid  } from './whatsappSender.js';
 import constants from '../config/constants.js';
 import { readSentRecords } from '../utils/sentMessagesStore.js';
@@ -35,12 +35,12 @@ function _looksLikePhone(entry) {
   return s.replace(/\D/g, '').length >= 6;
 }
 
-/** Filter identifiers (number + email) for a resolved active member. */
-function _memberFilter(member) {
-  const out = { display: member.name };
-  const digits = _phoneDigits(member.wa);
+/** Filter identifiers (number + email) for a resolved VIP. */
+function _vipFilter(vip) {
+  const out = { display: vip.name };
+  const digits = _phoneDigits(vip.wa);
   if (digits) out.phones = [digits];
-  if (member.email) out.emails = [String(member.email).toLowerCase()];
+  if (vip.email) out.emails = [String(vip.email).toLowerCase()];
   return out;
 }
 
@@ -48,11 +48,11 @@ function _memberFilter(member) {
  * Resolve one recipient filter entry into the identifier(s) to match on.
  *
  * Same recipient contract as the send/reminder tools:
- *   - Active non-admins address recipients by member NAME only; the backend
- *     maps the name to that member's number + email (they never target raw
+ *   - Non-admin VIPs address recipients by VIP NAME only; the backend
+ *     maps the name to that VIP's number + email (they never target raw
  *     numbers/emails).
  *   - Admin addresses recipients by the phone/email from the roster, with a
- *     member-name fallback (mirrors send_whatsapp_message / send_email).
+ *     VIP-name fallback (mirrors send_whatsapp_message / send_email).
  * A name matches both channels; a phone matches WhatsApp messages, an email
  * matches email messages.
  *
@@ -62,15 +62,15 @@ function _resolveRecipientFilter(entry, userCtx) {
   const raw = String(entry).trim();
 
   if (!userCtx.isAdmin) {
-    const resolved = resolveActiveMemberByName(raw);
+    const resolved = resolveVipByName(raw);
     if (!resolved.ok) return { error: resolved.error };
-    return _memberFilter(resolved.member);
+    return _vipFilter(resolved.vip);
   }
 
   if (_looksLikeEmail(raw)) {
     const email = raw.toLowerCase();
-    const member = findMemberByEmail(email);
-    return { emails: [email], display: member ? member.name : raw };
+    const vip = findVipByEmail(email);
+    return { emails: [email], display: vip ? vip.name : raw };
   }
   if (_looksLikePhone(raw)) {
     let digits;
@@ -79,19 +79,19 @@ function _resolveRecipientFilter(entry, userCtx) {
     } catch (err) {
       return { error: err.message };
     }
-    const member = findMemberByWa(digits + '@c.us');
-    return { phones: [digits], display: member ? member.name : `+${digits}` };
+    const vip = findVipByWa(digits + '@c.us');
+    return { phones: [digits], display: vip ? vip.name : `+${digits}` };
   }
-  const resolved = resolveActiveMemberByName(raw);
+  const resolved = resolveVipByName(raw);
   if (!resolved.ok) return { error: resolved.error };
-  return _memberFilter(resolved.member);
+  return _vipFilter(resolved.vip);
 }
 
 /**
  * read_sent_messages implementation.
  *
  * @param {object} args - { channel?: 'whatsapp'|'email'|'both', recipients?: string[] }
- * @param {object} userCtx - { taskFileId, isAdmin, isActiveMember, ... }
+ * @param {object} userCtx - { taskFileId, isAdmin, isVip, ... }
  * @returns {Promise<object|Array>} A result object, or an array of content
  *   parts (text + native file parts) when attachments were recovered.
  */
@@ -138,7 +138,7 @@ async function readSentMessages(args, userCtx) {
     if (hasFilter) {
       // Match each record on its own channel identifier: WhatsApp by number,
       // email by address. So a phone-only filter ignores email records (and
-      // vice versa), while a member name matches on either.
+      // vice versa), while a VIP name matches on either.
       if (r.channel === 'whatsapp') {
         const phone = r.recipient && r.recipient.phone ? _phoneDigits(r.recipient.phone) : null;
         return Boolean(phone && phoneFilter.has(phone));

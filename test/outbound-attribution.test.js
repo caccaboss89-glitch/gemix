@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import constants from '../src/config/constants.js';
-import { ACTIVE_MEMBERS } from '../src/config/members.js';
+import { VIPS } from '../src/config/vips.js';
 import {
   OUTBOUND_ATTRIBUTION_PREFIX,
   isSystemMessage
@@ -20,15 +20,15 @@ import {
   prependHtmlBlock
 } from '../src/utils/emailHtml.js';
 
-function useActiveMembers(t, members) {
-  const originalMembers = [...ACTIVE_MEMBERS];
-  t.after(() => ACTIVE_MEMBERS.splice(0, ACTIVE_MEMBERS.length, ...originalMembers));
-  ACTIVE_MEMBERS.splice(0, ACTIVE_MEMBERS.length, ...members);
+function useVips(t, vips) {
+  const originalVips = [...VIPS];
+  t.after(() => VIPS.splice(0, VIPS.length, ...originalVips));
+  VIPS.splice(0, VIPS.length, ...vips);
 }
 
-test('program attribution uses the canonical active-member name and is classified as a system message', () => {
+test('program attribution uses the canonical VIP name and is classified as a system message', () => {
   const userCtx = {
-    member: { name: 'Requester & One' },
+    vip: { name: 'Requester & One' },
     userName: 'platform alias'
   };
   const line = buildOutboundAttributionLine(userCtx);
@@ -42,7 +42,7 @@ test('program attribution uses the canonical active-member name and is classifie
 
 test('WhatsApp history keeps a program-attributed outbound message as a system notification', async () => {
   const messageBody = prependOutboundAttribution('Please call at eight.', {
-    member: { name: 'Requester One' },
+    vip: { name: 'Requester One' },
     userName: 'platform alias'
   });
   const message = {
@@ -85,14 +85,14 @@ test('the WhatsApp delivery tool stamps the caller before sending', async t => {
     email: 'recipient@example.invalid',
     wa: '390000000002@c.us'
   };
-  useActiveMembers(t, [caller, recipient]);
+  useVips(t, [caller, recipient]);
   assert.ok(caller.wa);
   assert.ok(recipient.wa);
   const sent = [];
   const userCtx = {
-    isActiveMember: true,
+    isVip: true,
     isAdmin: true,
-    member: caller,
+    vip: caller,
     userName: caller.name,
     waJid: caller.wa
   };
@@ -121,7 +121,7 @@ test('the WhatsApp delivery tool stamps the caller before sending', async t => {
 });
 
 test('email attribution is escaped and inserted before the message body', () => {
-  const line = buildOutboundAttributionLine({ member: { name: 'Requester <One>' } });
+  const line = buildOutboundAttributionLine({ vip: { name: 'Requester <One>' } });
   const body = prependHtmlBlock(
     '<html><body><p>Message body.</p></body></html>',
     buildOutboundAttributionBlock(line)

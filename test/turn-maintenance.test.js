@@ -7,7 +7,7 @@ import constants from '../src/config/constants.js';
 const identity = {
   isAdmin: false,
   taskFileId: 'test-user',
-  member: { wa: '393331234567@c.us' }
+  vip: { wa: '393331234567@c.us' }
 };
 
 test('extractLeadingCommand returns only the first body token', () => {

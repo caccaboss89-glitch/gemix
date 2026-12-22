@@ -1,7 +1,7 @@
 // src/ai/tools/deliveryCatalog.js
 //
 // Outbound delivery and sent-message audit schemas. These builders vary by
-// membership and admin status.
+// VIP and admin status.
 
 import constants from '../../config/constants.js';
 import { makeTool } from './schema.js';
@@ -29,20 +29,20 @@ function buildWhatsAppTool(isAdmin) {
         pattern: E164_PHONE_PATTERN,
         description: 'External recipient phone with country code (e.g. +393XXXXXXXXX). Use either phone or name.'
       },
-      name: { type: 'string', minLength: 1, description: 'Active member name. Use either name or phone.' }
+      name: { type: 'string', minLength: 1, description: 'VIP name. Use either name or phone.' }
     }
-    : { name: { type: 'string', description: 'Recipient active member name (not yourself).' } };
+    : { name: { type: 'string', description: 'Recipient VIP name (not yourself).' } };
   return makeTool({
     name: 'send_whatsapp_message',
-    description: `Delivery tool — submit a message to ${isAdmin ? 'a specific phone number or an active member' : 'an active member'}.`
+    description: `Delivery tool — submit a message to ${isAdmin ? 'a specific phone number or a VIP' : 'a VIP'}.`
       + ' A successful result means WhatsApp accepted the outbound send, not that the device received or read it. Text and attachments go out as separate WhatsApp sends, so a `degraded` result can mean the text landed while a file did not — check the attachment failures in the result. Never for intermediate updates in the current chat. The program adds the current caller\'s attribution automatically; provide only the message content.',
     properties: {
       message: { type: 'string', minLength: 1, description: 'Message text. WhatsApp formatting only — no Markdown links.' },
       recipient: {
         type: 'object',
         description: isAdmin
-          ? 'Target recipient: exactly one of external phone or active-member name; never the current chat.'
-          : 'Target active member. Required — never the current chat.',
+          ? 'Target recipient: exactly one of external phone or VIP name; never the current chat.'
+          : 'Target VIP. Required — never the current chat.',
         properties: recipientProps,
         required: isAdmin ? [] : ['name']
       },
@@ -60,9 +60,9 @@ function buildEmailTool(isAdmin) {
         pattern: EMAIL_PATTERN,
         description: 'External recipient email address. Use either email or name.'
       },
-      name: { type: 'string', minLength: 1, description: 'Active member name. Use either name or email.' }
+      name: { type: 'string', minLength: 1, description: 'VIP name. Use either name or email.' }
     }
-    : { name: { type: 'string', description: 'Member name (email resolved from name)' } };
+    : { name: { type: 'string', description: 'VIP name (email resolved from name)' } };
   return makeTool({
     name: 'send_email',
     description: 'Delivery tool — submit an email. A successful result means the mail service accepted the outbound send, not inbox delivery or reading. Body and attachments travel in one SMTP send, so success covers both together; a `degraded` result means the message went through but not every attachment could be resolved. Outbound only: you cannot read the user\'s inbox or any email others sent them (replies included). '
@@ -80,7 +80,7 @@ function buildEmailTool(isAdmin) {
       recipient: {
         type: 'object',
         description: isAdmin
-          ? 'Target recipient: exactly one of external email or active-member name.'
+          ? 'Target recipient: exactly one of external email or VIP name.'
           : 'Recipient',
         properties: recipientProps,
         required: isAdmin ? [] : ['name']
@@ -109,8 +109,8 @@ function buildReadSentMessagesTool(isAdmin) {
         maxItems: constants.SENT_MESSAGES_MAX_RECIPIENT_FILTERS,
         items: { type: 'string', minLength: 1 },
         description: isAdmin
-          ? 'OPTIONAL filter, any mix of phone numbers (with country code, e.g. +393XXXXXXXXX) and/or email addresses, from the ActiveMembers roster or given by the user. A phone matches WhatsApp messages, an email matches email messages. Omit to list every recipient.'
-          : 'OPTIONAL filter by active member name(s) — mapped to their WhatsApp number and email. Omit to list every recipient.'
+          ? 'OPTIONAL filter, any mix of phone numbers (with country code, e.g. +393XXXXXXXXX) and/or email addresses, from the Vips roster or given by the user. A phone matches WhatsApp messages, an email matches email messages. Omit to list every recipient.'
+          : 'OPTIONAL filter by VIP name(s) — mapped to their WhatsApp number and email. Omit to list every recipient.'
       }
     }
   });

@@ -385,7 +385,7 @@ test('both web tools are function tools on every profile, never provider-hosted'
       envConfig.AI_PROVIDER = provider;
       _resetActiveProfileForTests();
       const tools = getToolsForUser({
-        isActiveMember: true,
+        isVip: true,
         isAdmin: false,
         platform: constants.PLATFORM_WA_DEDICATED
       });

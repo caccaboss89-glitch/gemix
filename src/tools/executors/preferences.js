@@ -9,7 +9,7 @@ async function _toggleReleaseNotify({ args, userCtx }) {
   const chatId = userCtx.chatId || userCtx.groupId || userCtx.waJid;
   const waJid = userCtx.isGroup
     ? userCtx.groupId
-    : (userCtx.waJid || (userCtx.member ? userCtx.member.wa : null));
+    : (userCtx.waJid || (userCtx.vip ? userCtx.vip.wa : null));
   return toggleReleaseNotify(Boolean(args.enabled), chatId, waJid);
 }
 

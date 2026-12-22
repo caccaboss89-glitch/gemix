@@ -94,7 +94,7 @@ function claudeContext(t) {
   const ctx = {
     platform: constants.PLATFORM_WA_DEDICATED, userId: id, chatId: id, waJid: id,
     content: 'what is in my workspace?', history: [], isGroup: false,
-    userIdentity: { isActiveMember: true, isAdmin: true, member: null, taskFileId: id }
+    userIdentity: { isVip: true, isAdmin: true, vip: null, taskFileId: id }
   };
   t.after(() => {
     envConfig.AI_PROVIDER = saved.provider;

@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ACTIVE_MEMBERS } from '../src/config/members.js';
+import { VIPS } from '../src/config/vips.js';
 import { setReadyDedicatedClient } from '../src/platforms/whatsapp/dedicatedClientRegistry.js';
 import { buildGroupParticipants, formatParticipantsForPrompt } from '../src/utils/waParticipants.js';
 
@@ -20,14 +20,14 @@ function fakeGroup(entries) {
 }
 
 test('the group roster marks the admin and nobody else', async (t) => {
-  const original = [...ACTIVE_MEMBERS];
+  const original = [...VIPS];
   t.after(() => {
-    ACTIVE_MEMBERS.splice(0, ACTIVE_MEMBERS.length, ...original);
+    VIPS.splice(0, VIPS.length, ...original);
     setReadyDedicatedClient(null);
   });
-  ACTIVE_MEMBERS.splice(0, ACTIVE_MEMBERS.length,
+  VIPS.splice(0, VIPS.length,
     { name: 'Test Admin', nicks: ['a'], email: 'a@example.invalid', wa: '390000000001@c.us', admin: true },
-    { name: 'Test Member', nicks: ['m'], email: 'm@example.invalid', wa: '390000000002@c.us' });
+    { name: 'Test VIP', nicks: ['m'], email: 'm@example.invalid', wa: '390000000002@c.us' });
 
   const chat = fakeGroup([
     { jid: '390000000001@c.us', number: '390000000001', pushname: 'Boss' },

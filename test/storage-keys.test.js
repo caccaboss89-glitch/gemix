@@ -6,7 +6,7 @@
 // written out literally: a different string is a lost memory.
 //
 // Every id here is invented (999 is not a country code), so none of them can be
-// on a member or player list, with or without src/data.
+// on the VIP or player list, with or without src/data.
 
 import assert from 'node:assert/strict';
 import path from 'node:path';

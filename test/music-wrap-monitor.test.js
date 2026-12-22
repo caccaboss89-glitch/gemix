@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ACTIVE_MEMBERS } from '../src/config/members.js';
+import { VIPS } from '../src/config/vips.js';
 import {
   _statsCheckCompletedToday,
   _statsRetryDeferred
 } from '../src/scheduler/musicWrapMonitor.js';
 
-function useMembers(t, members) {
-  const original = [...ACTIVE_MEMBERS];
-  t.after(() => ACTIVE_MEMBERS.splice(0, ACTIVE_MEMBERS.length, ...original));
-  ACTIVE_MEMBERS.splice(0, ACTIVE_MEMBERS.length, ...members);
+function useVips(t, vips) {
+  const original = [...VIPS];
+  t.after(() => VIPS.splice(0, VIPS.length, ...original));
+  VIPS.splice(0, VIPS.length, ...vips);
 }
 
 test('MusicWrap defers stale-stat retries only until the persisted deadline', () => {
@@ -27,26 +27,26 @@ test('MusicWrap defers stale-stat retries only until the persisted deadline', ()
 });
 
 test('MusicWrap only treats a same-day stats check as complete after all sends', t => {
-  const members = [{ wa: 'music-wrap-test-1@c.us' }, { wa: 'music-wrap-test-2@c.us' }];
-  useMembers(t, members);
+  const vips = [{ wa: 'music-wrap-test-1@c.us' }, { wa: 'music-wrap-test-2@c.us' }];
+  useVips(t, vips);
   const today = '2026-09-02';
   const statsTimestamp = '2026-09-02T08:00:00.000Z';
-  const sentToday = Object.fromEntries(members.map(member => [member.wa, today]));
+  const sentToday = Object.fromEntries(vips.map(vip => [vip.wa, today]));
 
   assert.equal(
     _statsCheckCompletedToday({ lastCheckDate: today, lastStatsTimestamp: statsTimestamp, lastSentDate: sentToday }, today, statsTimestamp),
     true
   );
   const incomplete = { ...sentToday };
-  delete incomplete[members[0].wa];
+  delete incomplete[vips[0].wa];
   assert.equal(
     _statsCheckCompletedToday({ lastCheckDate: today, lastStatsTimestamp: statsTimestamp, lastSentDate: incomplete }, today, statsTimestamp),
     false
   );
 });
 
-test('MusicWrap with no members still requires the current day and stats timestamp', t => {
-  useMembers(t, []);
+test('MusicWrap with no VIPs still requires the current day and stats timestamp', t => {
+  useVips(t, []);
   const today = '2026-09-02';
   const statsTimestamp = '2026-09-02T08:00:00.000Z';
   const state = { lastCheckDate: today, lastStatsTimestamp: statsTimestamp, lastSentDate: {} };

@@ -31,7 +31,7 @@ function extractLeadingCommand(content) {
 function _releaseNotifyTarget(ctx, identity) {
   const waJid = ctx.isGroup
     ? ctx.groupId
-    : (ctx.waJid || identity.member?.wa || null);
+    : (ctx.waJid || identity.vip?.wa || null);
   return {
     chatId: ctx.chatId || ctx.groupId || waJid,
     waJid
