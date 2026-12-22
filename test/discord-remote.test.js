@@ -806,8 +806,10 @@ test('the program loads only the remote, the configuration and what drives the P
   reached.delete(entry);
   const modules = [...reached].map(relative);
   assert.deepEqual(modules.filter(name => !name.startsWith('src/remote/')).sort(), [
+    'src/config/constants.js',
     'src/config/env.js',
     'src/config/processRole.js',
+    'src/config/systemMessages.js',
     'src/minecraft/agentClient.js',
     'src/minecraft/controller.js',
     'src/minecraft/wakeOnLan.js',
@@ -815,7 +817,7 @@ test('the program loads only the remote, the configuration and what drives the P
     'src/utils/logger.js',
     'src/utils/time.js'
   ]);
-  for (const name of ['src/remote/discordRemote.js', 'src/remote/remoteCommands.js']) {
+  for (const name of ['src/remote/discordRemote.js', 'src/remote/remoteCommands.js', 'src/remote/whatsappWatch.js']) {
     assert.ok(modules.includes(name), name);
   }
   for (const specifier of packages) {
@@ -916,6 +918,7 @@ function connection({ discord = () => undefined, methods = {} } = {}) {
     minecraft,
     rest,
     gateway,
+    watch: { tick: async () => {} },
     // A remote that never stops trying is left waiting, so that its test ends.
     sleep: ms => (waits.push(ms) < 30 ? settle() : new Promise(() => {}))
   });
