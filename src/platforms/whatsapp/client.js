@@ -192,7 +192,7 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
       readyWatchdog = null;
       if (shuttingDown || fatalReported) return;
       if (waitingForQr) {
-        log.warn(`${clientId} WhatsApp client is waiting for a QR scan; leaving the other platforms online.`);
+        log.warn(`${clientId} WhatsApp client is waiting for a QR scan; leaving the other account online.`);
         armReadyWatchdog();
         return;
       }

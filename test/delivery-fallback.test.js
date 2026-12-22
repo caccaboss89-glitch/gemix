@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { _sendDiscordLinkFallback } from '../src/platforms/discord/client.js';
 import { _deliverWhatsAppFallback, sendWhatsAppResponse } from '../src/platforms/whatsapp/shared.js';
 import { sendWhatsAppDirect, setDedicatedClient } from '../src/tools/whatsappSender.js';
 import { setReadyDedicatedClient } from '../src/platforms/whatsapp/dedicatedClientRegistry.js';
@@ -33,21 +32,6 @@ test('a WhatsApp response that becomes empty after sanitization is rejected befo
     /vuota/
   );
   assert.equal(sends, 0);
-});
-
-test('Discord fallback failure remains visible instead of being swallowed', async () => {
-  const result = await _sendDiscordLinkFallback(
-    { send: async () => { throw new Error('channel unavailable'); } },
-    [attachment],
-    () => ({
-      message: 'download here',
-      fallbackAttachments: [attachment],
-      failedAttachments: []
-    })
-  );
-  assert.equal(result.linked, 0);
-  assert.equal(result.failures.length, 1);
-  assert.match(result.failures[0].error, /channel unavailable/);
 });
 
 const MEMOIZE_ERROR = 'Data passed to getter must include an id property (it\'s how we memoize) but got undefined';

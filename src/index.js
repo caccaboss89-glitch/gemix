@@ -1,8 +1,8 @@
 // src/index.js
 //
 // Main entry point for GemiX. Handles startup (directory creation, optional
-// system cleanup), initializes all platforms (WhatsApp dedicated/personal +
-// Discord), starts schedulers, internal servers, and the attachment tunnel.
+// system cleanup), initializes the two WhatsApp accounts (dedicated and
+// personal), starts schedulers, internal servers, and the attachment tunnel.
 
 import fs from 'fs';
 import { execSync } from 'child_process';
@@ -11,7 +11,6 @@ import { createLogger } from './utils/logger.js';
 import envConfig from './config/env.js';
 import { initDedicatedWhatsApp } from './platforms/whatsapp/dedicated.js';
 import { initPersonalWhatsApp } from './platforms/whatsapp/personal.js';
-import { initDiscord } from './platforms/discord/client.js';
 import { startScheduler, stopScheduler, setSchedulerWaClient } from './scheduler/engine.js';
 import { notifyAdmin, setAdminNotifierClient } from './utils/adminNotifier.js';
 import workspaceRuntime from './sandbox/workspaceRuntime.js';
@@ -36,7 +35,6 @@ const { STARTUP_SYSTEM_CLEANUP } = envConfig;
 const log = createLogger('GemiX');
 let dedicatedWaClient = null;
 let personalWaClient = null;
-let discordClient = null;
 let shutdownStarted = false;
 let shutdownPromise = null;
 let personalRecoveryInProgress = false;
@@ -160,8 +158,6 @@ runStartupCleanup();
 
   startPersonalWhatsApp();
 
-  discordClient = await initDiscord();
-
   workspaceRuntime.init();
   initApiLogRetention();
   startScheduler();
@@ -198,7 +194,6 @@ async function shutdownHandler(signal, exitCode = 0, fatalError = null) {
     const cleanup = await settleWithDeadline([
       () => shutdownWhatsAppClient(dedicatedWaClient),
       () => shutdownWhatsAppClient(personalWaClient),
-      () => discordClient?.destroy(),
       () => stopInternalNotifyServer(),
       () => stopTempFileServer(),
       () => workspaceRuntime.shutdownAll()
@@ -250,7 +245,7 @@ process.on('unhandledRejection', (err) => {
     return;
   }
   if (isWaPairingCodeError(err)) {
-    log.warn('WhatsApp pairing-code rejection: WhatsApp client stays unlinked, Discord keeps running.');
+    log.warn('WhatsApp pairing-code rejection: WhatsApp client stays unlinked.');
     return;
   }
   void fatalExit('unhandledRejection', err);
