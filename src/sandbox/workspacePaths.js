@@ -11,10 +11,6 @@
 // `workspace/` is the one root the model writes in. The library ships with the
 // repo: the model reads a skill and runs its scripts, it does not maintain it.
 //
-// The third one is a platform capability (see config/platformCapabilities.js).
-// Where the chat does not have it, callers pass `skills: false` and `skills` is
-// not a root name here at all: such a path is an ordinary workspace directory.
-//
 // One path shape means a file named by `write_file` is the same string the
 // model passes to `read_file`, to `send_email`, and to `attachments[]` in the
 // final reply. Nothing here resolves a bare basename against a directory
@@ -67,7 +63,7 @@ function isWritableRoot(root) {
  * @param {string} raw
  * @returns {{ root: string, relPath: string, display: string }|null}
  */
-function parseAgentPath(raw, { skills = true } = {}) {
+function parseAgentPath(raw) {
   if (typeof raw !== 'string') return null;
   let s = raw.trim();
   if (!s || s.includes('\0')) return null;
@@ -90,10 +86,7 @@ function parseAgentPath(raw, { skills = true } = {}) {
   if (segments.some(seg => seg === '..')) return null;
 
   const first = segments[0].toLowerCase();
-  // Where the skill library is not offered, `skills` is not a root name: a path
-  // starting with it is an ordinary workspace directory, exactly like any other
-  // first segment the namespace does not recognise.
-  const named = ROOT_NAMES.has(first) && (skills || first !== ROOT.SKILLS);
+  const named = ROOT_NAMES.has(first);
   // `/etc/passwd` is an attempt at a host path, not a relative workspace file:
   // a leading slash only means something when it names one of the roots.
   if (wasAbsolute && !named) return null;
@@ -202,7 +195,7 @@ function _hasExistingSymlink(base, relPath) {
  * @returns {{ root, relPath, display, containerPath, abs, writable }|null}
  */
 function resolveAgentPath(workspaceId, raw, opts = {}) {
-  const parsed = parseAgentPath(raw, opts);
+  const parsed = parseAgentPath(raw);
   if (!parsed) return null;
   const abs = hostPathFor(workspaceId, parsed.root, parsed.relPath, opts);
   if (!abs) return null;
@@ -219,12 +212,11 @@ function resolveAgentPath(workspaceId, raw, opts = {}) {
  * @param {string} raw
  * @returns {{ success: false, error: string }}
  */
-function invalidPathError(raw, { skills = true } = {}) {
-  const roots = '"workspace/<file>" for your own files, "attachments/<file>" for this conversation\'s files'
-    + (skills ? ', or "skills/<name>/<file>" for the skill library' : '');
+function invalidPathError(raw) {
   return {
     success: false,
-    error: `Invalid path ${JSON.stringify(String(raw ?? ''))}. Use ${roots}. `
+    error: `Invalid path ${JSON.stringify(String(raw ?? ''))}. Use "workspace/<file>" for your own files, `
+      + '"attachments/<file>" for this conversation\'s files, or "skills/<name>/<file>" for the skill library. '
       + 'Parent traversal and host paths are refused.'
   };
 }

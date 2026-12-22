@@ -12,7 +12,7 @@ import {
 } from '../src/ai/tools/schema.js';
 import { buildRemoveMyTasksTool, buildScheduleTasksTool } from '../src/ai/tools/taskCatalog.js';
 import { TOOL_SEARCH_IMAGE, TOOL_SEARCH_WEB } from '../src/ai/tools/webCatalog.js';
-import { workspaceTools } from '../src/ai/tools/workspaceCatalog.js';
+import { WORKSPACE_TOOLS } from '../src/ai/tools/workspaceCatalog.js';
 import constants from '../src/config/constants.js';
 import envConfig from '../src/config/env.js';
 import { getToolsForUser } from '../src/ai/tools.js';
@@ -24,7 +24,7 @@ function parametersOf(tool) {
 }
 
 function workspaceTool(name) {
-  return workspaceTools().find(tool => tool.function.name === name);
+  return WORKSPACE_TOOLS.find(tool => tool.function.name === name);
 }
 
 test('runtime tool validation enforces declared array cardinality', () => {

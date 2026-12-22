@@ -64,7 +64,7 @@ export default {
   CLAUDE_CODE_CONFIG_DIR: path.join(__dirname, '..', 'data', 'claude-agent', 'config'),
   CLAUDE_CODE_WORK_DIR: path.join(__dirname, '..', 'data', 'claude-agent', 'work'),
   // The skill library: one directory for the whole deployment, versioned with
-  // the code rather than per conversation, mounted read-only where enabled
+  // the code rather than per conversation, mounted read-only in every container
   // (see sandbox/skillsLibrary.js). It ships with the release rather than being
   // written at runtime, so no TTL and no quota apply to it.
   SKILLS_DIR: path.join(__dirname, '..', '..', 'skills'),

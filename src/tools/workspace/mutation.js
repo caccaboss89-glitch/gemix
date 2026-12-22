@@ -94,10 +94,7 @@ async function runWorkspaceMutation(workspaceId, opts = {}, fn) {
  * @param {object} resolved - a path already resolved under the mutation lock
  * @param {string} content
  * @param {object} [opts]
- * @param {boolean} [opts.skills] - whether this chat has the skill library, and
- *   so whether its container mounts it. A property of the chat, not of the path
- *   being written — writes only ever land in `workspace/` — but the same
- *   container serves later calls that do read from the library.
+ * @param {Function} [opts.checkQuota] - stands in for checkRootQuota
  */
 async function commitWorkspaceText(workspaceId, resolved, content, opts = {}) {
   // The allowed root is the one the path resolved into, which the caller has
@@ -109,8 +106,7 @@ async function commitWorkspaceText(workspaceId, resolved, content, opts = {}) {
       '/bin/bash', '-c', ATOMIC_WRITE_SCRIPT, 'workspace_text_write',
       resolved.containerPath, allowedRoot, backupPath
     ],
-    input: content,
-    mountSkills: Boolean(opts.skills)
+    input: content
   });
   if (run.rc !== 0) {
     return {
@@ -136,8 +132,7 @@ async function commitWorkspaceText(workspaceId, resolved, content, opts = {}) {
       command: [
         '/bin/bash', '-c', ROLLBACK_WRITE_SCRIPT, 'workspace_text_rollback',
         resolved.containerPath, allowedRoot, backupPath, marker
-      ],
-      mountSkills: Boolean(opts.skills)
+      ]
     });
     if (rollback.rc !== 0) {
       return {
@@ -157,8 +152,7 @@ async function commitWorkspaceText(workspaceId, resolved, content, opts = {}) {
 
   if (transactionPrepared) {
     const finalized = await workspaceRuntime.execInWorkspace(workspaceId, {
-      command: ['/bin/bash', '-c', FINALIZE_WRITE_SCRIPT, 'workspace_text_finalize', backupPath],
-      mountSkills: Boolean(opts.skills)
+      command: ['/bin/bash', '-c', FINALIZE_WRITE_SCRIPT, 'workspace_text_finalize', backupPath]
     });
     if (finalized.rc !== 0) {
       log.warn(`Could not remove private rollback copy for ${resolved.display}: ${finalized.stderr || finalized.stdout}`);

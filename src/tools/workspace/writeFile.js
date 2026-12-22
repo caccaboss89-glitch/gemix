@@ -39,8 +39,8 @@ async function writeFile(args = {}, workspaceId, opts = {}) {
     return { success: false, error: 'Missing required argument "content" (pass an empty string for an empty file).' };
   }
 
-  const resolved = resolveAgentPath(workspaceId, raw, { ...opts, forWrite: true });
-  if (!resolved) return invalidPathError(raw, opts);
+  const resolved = resolveAgentPath(workspaceId, raw, { forWrite: true });
+  if (!resolved) return invalidPathError(raw);
   if (!resolved.writable) {
     return {
       success: false,
@@ -51,8 +51,8 @@ async function writeFile(args = {}, workspaceId, opts = {}) {
   return runWorkspaceMutation(workspaceId, opts, async () => {
     // Resolve again under the mutation lock so a parent cannot be exchanged
     // for a symlink between validation and serialization.
-    const lockedResolved = resolveAgentPath(workspaceId, raw, { ...opts, forWrite: true });
-    if (!lockedResolved || !lockedResolved.writable) return invalidPathError(raw, opts);
+    const lockedResolved = resolveAgentPath(workspaceId, raw, { forWrite: true });
+    if (!lockedResolved || !lockedResolved.writable) return invalidPathError(raw);
     const current = statAgentFile(workspaceId, lockedResolved.display);
     try {
       assertRootCapacity(

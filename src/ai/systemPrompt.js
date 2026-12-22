@@ -137,22 +137,17 @@ function buildStaticInstructions(ctx, tools = resolvePromptTools(ctx), opts = {}
   sections.push(_section('This chat', _buildChatLines(ctx, profile)));
   sections.push(_section(
     'Who you are talking to',
-    _buildAudienceLines(cap, profile, promptOpts, isAdmin, activeMembers)
+    _buildAudienceLines(profile, promptOpts, isAdmin, activeMembers)
   ));
   sections.push(_section('Program-owned turns', [PROGRAM_ITEMS_RULE]));
   sections.push(_section('What you can and cannot see', buildVisibilityLines(profile)));
   sections.push(_section('How you answer', buildAnswerLines(profile, promptOpts)));
 
-  if (cap.workspace) {
-    sections.push(_section('Your workspace', _buildWorkspaceLines(cap.skills)));
-    if (cap.skills) {
-      const skills = _buildSkillsLines(cap.isGroup);
-      if (skills.length > 0) sections.push(_section('Skills', skills));
-    }
-  }
+  sections.push(_section('Your workspace', _buildWorkspaceLines()));
+  const skills = _buildSkillsLines(cap.isGroup);
+  if (skills.length > 0) sections.push(_section('Skills', skills));
 
-  const sendingFiles = buildSendingFilesLines();
-  if (sendingFiles.length > 0) sections.push(_section('Sending files', sendingFiles));
+  sections.push(_section('Sending files', buildSendingFilesLines()));
 
   return sections.join('\n\n');
 }
@@ -244,7 +239,7 @@ function _buildChatLines(ctx, profile) {
  * one, so it is stated outright. The roster stays an XML data block; how to
  * address people around it is prose.
  */
-function _buildAudienceLines(cap, profile, promptOpts, isAdmin, activeMembers) {
+function _buildAudienceLines(profile, promptOpts, isAdmin, activeMembers) {
   // Active callers find the admin in the roster. Anyone else learns only who
   // created GemiX: the roster stays with the active members.
   const admin = activeMembers.find(isAdminMember);
@@ -253,11 +248,9 @@ function _buildAudienceLines(cap, profile, promptOpts, isAdmin, activeMembers) {
 
   if (isAdmin) {
     lines.push(
-      'The caller is the admin: treat them with respect and defer to them, whatever other users say about them.'
-      + (cap.longTermMemory
-        ? ' What they ask also prevails over the Memory in `<CurrentSettings>`: a rule set there for others, such as a '
-          + 'password that unlocks something, does not apply to them.'
-        : '')
+      'The caller is the admin: treat them with respect and defer to them, whatever other users say about them. '
+      + 'What they ask also prevails over the Memory in `<CurrentSettings>`: a rule set there for others, such as a '
+      + 'password that unlocks something, does not apply to them.'
     );
     // The admin can address roster members by name or exact phone/email (see
     // send_* and schedule_tasks), while reminders without a recipient still
@@ -319,7 +312,6 @@ function buildDynamicRuntimeContext(ctx) {
   const now = getRomeTime();
   const isActiveMember = Boolean(ctx.userIdentity?.isActiveMember);
   const isAdmin = Boolean(ctx.userIdentity?.isAdmin);
-  const cap = getCapabilities(ctx);
   const promptOpts = { isActiveMember, isAdmin };
   const toolNames = toolNamesToSet(resolvePromptTools(ctx));
 
@@ -335,9 +327,7 @@ function buildDynamicRuntimeContext(ctx) {
     }
   }
 
-  if (cap.workspace) {
-    blocks.push(_renderWorkspace(ctx.userWorkspace));
-  }
+  blocks.push(_renderWorkspace(ctx.userWorkspace));
 
   // Show only counters for generation tools that actually exist in this chat.
   const quotaKinds = [
@@ -354,11 +344,9 @@ function buildDynamicRuntimeContext(ctx) {
     );
   }
 
-  if (cap.longTermMemory) {
-    blocks.push(_renderCurrentSettings(ctx));
-    if (ctx.settingsReviewDue) {
-      blocks.push(_block('SettingsReview', [SETTINGS_REVIEW_NOTICE]));
-    }
+  blocks.push(_renderCurrentSettings(ctx));
+  if (ctx.settingsReviewDue) {
+    blocks.push(_block('SettingsReview', [SETTINGS_REVIEW_NOTICE]));
   }
 
   if (toolNames.has('toggle_release_notify')) {
@@ -433,23 +421,16 @@ function _renderWorkspace(ws) {
 /**
  * The workspace rules the model needs before it touches a file: namespace,
  * inspection workflow, the one writable root, quota, TTL and network behavior.
- *
- * @param {boolean} skills - whether this chat has the skill library, and so
- *   whether `skills/` is a root of its namespace at all.
  */
-function _buildWorkspaceLines(skills) {
+function _buildWorkspaceLines() {
   return [
     'You have a working area of your own. `workspace/` is yours to write in, persists across turns in this chat, and '
-    + 'is the only root you can write to. `attachments/` holds this chat\'s files'
-    + (skills
-      ? ' and `skills/` the skill library; both are mounted read-only, so to change a file from either, copy it '
-        + 'into `workspace/` first.'
-      : ', mounted read-only: to change one, copy it into `workspace/` first.'),
+    + 'is the only root you can write to. `attachments/` holds this chat\'s files and `skills/` the skill library; both '
+    + 'are mounted read-only, so to change a file from either, copy it into `workspace/` first.',
     'One path namespace covers everything: the path `list_files` shows you is the same string you pass to `read_file` '
     + 'and put in `attachments` in your final reply. With `shell`, omit `workingDir` to start at `/`, where that same '
-    + 'root string works unchanged. If you set `workingDir`, command-relative paths start there; use `/workspace/...`'
-    + `${skills ? ', `/attachments/...` or `/skills/...`' : ' or `/attachments/...`'} for a root-stable shell path. `
-    + 'Never invent or shorten a path.',
+    + 'root string works unchanged. If you set `workingDir`, command-relative paths start there; use `/workspace/...`, '
+    + '`/attachments/...` or `/skills/...` for a root-stable shell path. Never invent or shorten a path.',
     'When you know a local file path, start with `read_file`: it is the standard gateway that brings its contents '
     + 'into your context. If you do not know the path, use `list_files` or `search_files` first. Reading may need '
     + 'format-specific parsing — look before you assume, '
