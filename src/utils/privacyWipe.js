@@ -9,11 +9,11 @@
 // their behalf, the release-notification subscription and the privacy-notice
 // record.
 //
-// Not touched: the active-member registry (src/data/members.json). Name, phone
-// and email stay there and only the admin can remove them, which is exactly
-// what the wipe messages tell active members. Nor the generation counters:
-// they hold no content and run out with their own period, while clearing them
-// would let anyone buy a fresh quota with every wipe.
+// Not touched: the VIP list (src/data/members.json). Name, phone and email stay
+// there and only the admin can remove them, which is exactly what the wipe
+// messages tell VIPs. Nor the generation counters: they hold no content and run
+// out with their own period, while clearing them would let anyone buy a fresh
+// quota with every wipe.
 //
 // Left behind on purpose: the time of the wipe (utils/wipeCutoffs.js), which
 // keeps everything older out of every later turn.

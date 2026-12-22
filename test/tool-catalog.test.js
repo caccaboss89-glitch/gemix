@@ -24,13 +24,13 @@ function names(tools) {
   return tools.map(tool => tool.function?.name || tool.type).filter(Boolean);
 }
 
-test('an active member holds the workspace, delivery and personal tools on either account', () => {
+test('a VIP holds the workspace, delivery and personal tools on either account', () => {
   for (const [platform, isGroup] of [
     [constants.PLATFORM_WA_DEDICATED, true],
     [constants.PLATFORM_WA_DEDICATED, false],
     [constants.PLATFORM_WA_PERSONAL, false]
   ]) {
-    const offered = names(getToolsForUser({ isActiveMember: true, isAdmin: false, platform, isGroup }));
+    const offered = names(getToolsForUser({ isVip: true, isAdmin: false, platform, isGroup }));
 
     for (const required of [
       'search_web',
@@ -65,7 +65,7 @@ test('catalog composition never emits duplicate tool identifiers', () => {
     constants.PLATFORM_WA_PERSONAL
   ]) {
     const offered = names(getToolsForUser({
-      isActiveMember: true,
+      isVip: true,
       isAdmin: true,
       platform,
       isGroup: false
@@ -81,7 +81,7 @@ test('a context without a supported platform throws before any tool is built', (
   }
   assert.throws(() => getToolsForUser({
     platform: 'unknown',
-    get isActiveMember() { return assert.fail('the caller was read before the platform was checked'); }
+    get isVip() { return assert.fail('the caller was read before the platform was checked'); }
   }), TypeError);
 
   const { PLATFORM_WA_DEDICATED, PLATFORM_WA_PERSONAL } = constants;
@@ -113,10 +113,10 @@ test('every function offered by the complete context matrix has exactly one exec
       constants.PLATFORM_WA_PERSONAL
     ]) {
       for (const isGroup of [false, true]) {
-        for (const isActiveMember of [false, true]) {
+        for (const isVip of [false, true]) {
           for (const isAdmin of [false, true]) {
             for (const isMinecraftPlayer of [false, true]) {
-              for (const tool of getToolsForUser({ platform, isGroup, isActiveMember, isAdmin, isMinecraftPlayer })) {
+              for (const tool of getToolsForUser({ platform, isGroup, isVip, isAdmin, isMinecraftPlayer })) {
                 if (tool.function?.name) offered.add(tool.function.name);
               }
             }
@@ -153,7 +153,7 @@ function withProvider(provider, fn) {
 test('a Responses round offers the common tools and load_tools, which names exactly the deferred rest', () => {
   withProvider('xai', () => {
     const tools = getToolsForUser({
-      isActiveMember: true,
+      isVip: true,
       isAdmin: false,
       platform: constants.PLATFORM_WA_DEDICATED,
       isGroup: false
@@ -178,7 +178,7 @@ test('a Responses round offers the common tools and load_tools, which names exac
 test('the Claude runtime defers the same tools without a load_tools of its own', () => {
   withProvider('claude', () => {
     const offered = names(getToolsForUser({
-      isActiveMember: true,
+      isVip: true,
       isAdmin: true,
       platform: constants.PLATFORM_WA_DEDICATED,
       isGroup: false
@@ -196,19 +196,19 @@ test('load_tools adds each requested tool to the turn once', () => {
   assert.deepEqual([...userCtx.loadedTools], ['shell', 'write_file']);
 });
 
-test('a refusal names the missing privilege only for the tools reserved to active members', () => {
+test('a refusal names the missing privilege only for the tools reserved to VIPs', () => {
   for (const name of [TOOL.SEND_WHATSAPP, TOOL.SEND_EMAIL, TOOL.READ_MUSIC_STATS, TOOL.READ_SENT_MESSAGES]) {
     assert.equal(
-      toolUnavailableMessage(name, { isActiveMember: false }),
-      `"${name}" is only available to active members.`
+      toolUnavailableMessage(name, { isVip: false }),
+      `"${name}" is only available to VIPs.`
     );
     assert.equal(
-      toolUnavailableMessage(name, { isActiveMember: true }),
+      toolUnavailableMessage(name, { isVip: true }),
       `Tool "${name}" is not available in the current context.`
     );
   }
   assert.equal(
-    toolUnavailableMessage(TOOL.PC_POWER, { isActiveMember: false }),
+    toolUnavailableMessage(TOOL.PC_POWER, { isVip: false }),
     'Tool "pc_power" is not available in the current context.'
   );
 });
@@ -229,7 +229,7 @@ test('media and web executor domains do not contain misplaced tools', () => {
 
 test('workspace tools document line-cap recovery and shell working-directory path semantics', () => {
   const tools = getToolsForUser({
-    isActiveMember: true,
+    isVip: true,
     isAdmin: true,
     platform: constants.PLATFORM_WA_DEDICATED,
     isGroup: false
@@ -247,7 +247,7 @@ test('workspace tools document line-cap recovery and shell working-directory pat
 test('the workspace schemas describe the skill library as readable, never as a write target', () => {
   const workspaceNames = new Set(['list_files', 'search_files', 'read_file', 'write_file', 'edit_file', 'shell']);
   const descriptions = getToolsForUser({
-    isActiveMember: true,
+    isVip: true,
     isAdmin: true,
     platform: constants.PLATFORM_WA_DEDICATED,
     isGroup: false

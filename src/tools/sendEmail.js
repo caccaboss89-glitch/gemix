@@ -9,7 +9,7 @@
 // — with a temp-link block appended for files too heavy to attach.
 
 import { sendEmailDirect  } from './emailSender.js';
-import { resolveActiveMemberByName, findMemberByEmail  } from '../config/members.js';
+import { resolveVipByName, findVipByEmail  } from '../config/vips.js';
 import { stripOutgoingDeliveryArtifacts  } from '../utils/text.js';
 import { buildOutboundAttributionLine } from '../utils/outboundAttribution.js';
 import { toEmailAttachment  } from '../utils/attachments.js';
@@ -47,12 +47,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Resolve the target email.
- * Non-member: blocked. Admin: any address or an active member by name. Active
- * member: another member by name. The tool always needs an explicit target.
+ * Non-VIP: blocked. Admin: any address or a VIP by name. VIP: another VIP by
+ * name. The tool always needs an explicit target.
  */
 function _resolveTargetEmail(args, userCtx) {
-  if (!userCtx.isActiveMember) {
-    return { error: { success: false, error: 'Only active members can send emails.' } };
+  if (!userCtx.isVip) {
+    return { error: { success: false, error: 'Only VIPs can send emails.' } };
   }
   const recipientEmail = args.recipient?.email;
   const recipientName = args.recipient?.name;
@@ -64,20 +64,20 @@ function _resolveTargetEmail(args, userCtx) {
     return { email: recipientEmail, display: recipientEmail };
   }
   if (recipientName) {
-    const resolved = resolveActiveMemberByName(recipientName);
+    const resolved = resolveVipByName(recipientName);
     if (!resolved.ok) return { error: { success: false, error: resolved.error } };
-    if (!resolved.member.email) {
-      return { error: { success: false, error: `"${resolved.member.name}" has no email on file.` } };
+    if (!resolved.vip.email) {
+      return { error: { success: false, error: `"${resolved.vip.name}" has no email on file.` } };
     }
-    return { email: resolved.member.email, display: resolved.member.name };
+    return { email: resolved.vip.email, display: resolved.vip.name };
   }
   return { error: { success: false, error: 'Missing email recipient.' } };
 }
 
-/** Recipient record for the sent-message log, enriched with member data when known. */
+/** Recipient record for the sent-message log, enriched with VIP data when known. */
 function _sentRecipient(target) {
-  const member = findMemberByEmail(target.email);
-  const digits = member ? String(member.wa || '').split('@')[0].split(':')[0].replace(/\D/g, '') : null;
+  const vip = findVipByEmail(target.email);
+  const digits = vip ? String(vip.wa || '').split('@')[0].split(':')[0].replace(/\D/g, '') : null;
   return {
     phone: digits || null,
     email: target.email || null,
@@ -275,7 +275,7 @@ async function sendEmailTool(args, userCtx, deliveryCtx) {
   if (!attribution) {
     return {
       success: false,
-      error: 'Could not identify the active member requesting this email.'
+      error: 'Could not identify the VIP requesting this email.'
     };
   }
 

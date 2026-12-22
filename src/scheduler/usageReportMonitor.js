@@ -12,7 +12,7 @@ import path from 'node:path';
 import pkg from 'whatsapp-web.js';
 import sharp from 'sharp';
 import constants from '../config/constants.js';
-import { ACTIVE_MEMBERS } from '../config/members.js';
+import { VIPS } from '../config/vips.js';
 import { createLogger } from '../utils/logger.js';
 import { get as getSystemState, update as updateSystemState } from '../utils/systemState.js';
 
@@ -201,7 +201,7 @@ async function checkUsageReport(waClient, opts = {}) {
   const month = before.slice(0, 7);
   if (getSystemState('usageReport')?.lastSentMonth === month) return false;
 
-  const admin = ACTIVE_MEMBERS.find(member => member.admin);
+  const admin = VIPS.find(vip => vip.admin);
   if (!admin?.wa) return false;
 
   const logDir = opts.logDir || PM2_LOG_DIR;

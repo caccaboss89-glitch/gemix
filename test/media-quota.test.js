@@ -27,7 +27,7 @@ import { forgetWipeCutoff } from '../src/utils/wipeCutoffs.js';
 const STATE_FILE = path.join(constants.DATA_DIR, 'systemState.json');
 const USER = 'quota-test-user';
 const USER_JID = `${USER}@c.us`;
-const member = { isAdmin: false, taskFileId: USER };
+const vip = { isAdmin: false, taskFileId: USER };
 
 let stateBackup = null;
 
@@ -56,7 +56,7 @@ beforeEach(async () => {
 });
 
 /** Spend `count` slots, asserting each one is granted. */
-async function spend(kind, count, userCtx = member) {
+async function spend(kind, count, userCtx = vip) {
   for (let i = 0; i < count; i++) {
     const quota = await reserveGeneration(kind, userCtx);
     assert.equal(quota.ok, true, `slot ${i + 1} of ${kind} was refused: ${quota.error}`);
@@ -66,7 +66,7 @@ async function spend(kind, count, userCtx = member) {
 
 test('images run on a daily cap of five', async () => {
   await spend('image', 5);
-  const refused = await reserveGeneration('image', member);
+  const refused = await reserveGeneration('image', vip);
   assert.equal(refused.ok, false);
   assert.match(refused.error, /Daily image generation limit reached \(5 per day\)/);
   assert.match(refused.error, /resets every day at \d{2}:\d{2}/);
@@ -75,7 +75,7 @@ test('images run on a daily cap of five', async () => {
 test('videos and songs stay on a weekly cap of two', async () => {
   for (const kind of ['video', 'song']) {
     await spend(kind, 2);
-    const refused = await reserveGeneration(kind, member);
+    const refused = await reserveGeneration(kind, vip);
     assert.equal(refused.ok, false);
     assert.match(refused.error, new RegExp(`Weekly ${kind} generation limit reached \\(2 per week\\)`));
     assert.match(refused.error, /resets every \w+day at \d{2}:\d{2}/);
@@ -84,38 +84,38 @@ test('videos and songs stay on a weekly cap of two', async () => {
 
 test('exhausting the daily images leaves the weekly allowances alone', async () => {
   await spend('image', 5);
-  assert.equal((await reserveGeneration('image', member)).ok, false);
+  assert.equal((await reserveGeneration('image', vip)).ok, false);
 
-  const song = await reserveGeneration('song', member);
+  const song = await reserveGeneration('song', vip);
   assert.equal(song.ok, true, 'a weekly cap must not follow the daily one down');
   await song.release();
 });
 
 test('a generation that fails gives its slot back', async () => {
   await spend('image', 4);
-  const failed = await reserveGeneration('image', member);
+  const failed = await reserveGeneration('image', vip);
   assert.equal(failed.ok, true);
   await failed.release(); // never committed: the generation did not produce anything
 
-  const retry = await reserveGeneration('image', member);
+  const retry = await reserveGeneration('image', vip);
   assert.equal(retry.ok, true, 'the released slot must be available again');
   retry.commit();
-  assert.equal((await reserveGeneration('image', member)).ok, false);
+  assert.equal((await reserveGeneration('image', vip)).ok, false);
 });
 
 test('a reservation release is idempotent when cleanup runs twice', async () => {
   await spend('image', 1);
-  const reservation = await reserveGeneration('image', member);
+  const reservation = await reserveGeneration('image', vip);
   assert.equal(reservation.ok, true);
   await Promise.all([reservation.release(), reservation.release(), reservation.release()]);
   assert.match(formatQuotaCounts(USER, ['image']), /Immagini: 1\/5/);
   await spend('image', 4);
-  assert.equal((await reserveGeneration('image', member)).ok, false);
+  assert.equal((await reserveGeneration('image', vip)).ok, false);
 });
 
 test('a late refund cannot consume a reservation from the next quota period', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-09-05T12:00:00Z') });
-  const oldReservation = await reserveGeneration('image', member);
+  const oldReservation = await reserveGeneration('image', vip);
   assert.equal(oldReservation.ok, true);
   t.mock.timers.tick(48 * 60 * 60 * 1000);
   await spend('image', 1);

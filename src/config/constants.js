@@ -232,7 +232,7 @@ export default {
   META_AI_NUMBER: '13135550002',
 
   // Task file prefixes
-  TASK_PREFIX_MEMBER: 'member_',
+  TASK_PREFIX_VIP: 'member_',
   TASK_PREFIX_WA: 'wa_',
   TASK_PREFIX_GROUP: 'group_',
 

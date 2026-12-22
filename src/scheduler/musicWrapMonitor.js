@@ -1,12 +1,12 @@
 // src/scheduler/musicWrapMonitor.js
 //
 // Monitors GitHub music stats for updates and sends monthly wrap notifications
-// to active members only on the 1st of each month. On that day also requires a
-// new stats timestamp and that today's check has not already completed.
-// Persists state via systemState.
+// to VIPs only on the 1st of each month. On that day also requires a new stats
+// timestamp and that today's check has not already completed. Persists state
+// via systemState.
 
 import crypto from 'crypto';
-import { ACTIVE_MEMBERS } from '../config/members.js';
+import { VIPS } from '../config/vips.js';
 import { createLogger } from '../utils/logger.js';
 import { normalizeMarkdown } from '../utils/text.js';
 import envConfig from '../config/env.js';
@@ -19,7 +19,7 @@ const STATS_RETRY_DELAY_MS = 2 * 60 * 60 * 1000;
 
 /**
  * Load monitor state from unified system state.
- * State tracks last stats timestamp, dates messages were sent to members, and last check date.
+ * State tracks last stats timestamp, dates messages were sent to VIPs, and last check date.
  * @returns {object} Monitor state { lastStatsTimestamp, lastSentDate, lastCheckDate, nextRetryAt }
  */
 function loadMonitorState() {
@@ -45,8 +45,8 @@ function _statsCheckCompletedToday(state, today, statsTimestamp) {
   if (state?.lastCheckDate !== today || state?.lastStatsTimestamp !== statsTimestamp) {
     return false;
   }
-  if (ACTIVE_MEMBERS.length === 0) return true;
-  return ACTIVE_MEMBERS.every(member => state.lastSentDate?.[member.wa] === today);
+  if (VIPS.length === 0) return true;
+  return VIPS.every(vip => state.lastSentDate?.[vip.wa] === today);
 }
 
 /**
@@ -128,18 +128,18 @@ async function checkStatsFileUpdate() {
 }
 
 /**
- * Check if message was already sent to a member today.
- * @param {string} memberWa - WhatsApp JID of the member
+ * Check if message was already sent to a VIP today.
+ * @param {string} vipWa - WhatsApp JID of the VIP
  * @param {object} state - Current monitor state
- * @returns {boolean} True if message was sent to this member today
+ * @returns {boolean} True if message was sent to this VIP today
  */
-function wasMessageSentToday(memberWa, state) {
+function wasMessageSentToday(vipWa, state) {
   const today = getItalyDateString();
-  return state.lastSentDate[memberWa] === today;
+  return state.lastSentDate[vipWa] === today;
 }
 
 /**
- * Check conditions and send music wrap notification message to active members.
+ * Check conditions and send music wrap notification message to VIPs.
  * Runs only on the 1st of the month; on that day also requires a new stats
  * timestamp and that today's check has not already completed successfully.
  * @param {object} dedicatedClient - The whatsapp-web.js Client instance
@@ -189,9 +189,9 @@ async function checkAndSendMusicWrap(dedicatedClient) {
   let sentCount = 0;
   let anyFailed = false;
 
-  for (const member of ACTIVE_MEMBERS) {
-    if (wasMessageSentToday(member.wa, state)) {
-      log.info(`Message already sent to ${member.name} today`);
+  for (const vip of VIPS) {
+    if (wasMessageSentToday(vip.wa, state)) {
+      log.info(`Message already sent to ${vip.name} today`);
       continue;
     }
 
@@ -200,17 +200,17 @@ async function checkAndSendMusicWrap(dedicatedClient) {
       const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
       const password = envConfig.MUSIC_WRAP_PASSWORD || 'N/D';
       const message = normalizeMarkdown(`${MUSIC_WRAP_PREFIX} ${capitalizedMonth} aggiornato!* 🎵\n\nÈ disponibile il tuo wrap musicale aggiornato del mese precedente:\n\n🔗 ${envConfig.MUSIC_WRAP_URL}\nPassword: "${password}". \n\nGoditi le tue statistiche! 🎧📊`);
-      await dedicatedClient.sendMessage(member.wa, message);
-      log.info(`Message sent to ${member.name}`);
-      state.lastSentDate[member.wa] = today;
+      await dedicatedClient.sendMessage(vip.wa, message);
+      log.info(`Message sent to ${vip.name}`);
+      state.lastSentDate[vip.wa] = today;
       sentCount++;
     } catch (err) {
-      log.error(`Error sending to ${member.name}:`, err.message);
+      log.error(`Error sending to ${vip.name}:`, err.message);
       anyFailed = true;
     }
   }
 
-  // Persist per-member progress always; advance day/stats gates only when all sends ok.
+  // Persist per-VIP progress always; advance day/stats gates only when all sends ok.
   if (!anyFailed) {
     state.lastStatsTimestamp = statsTimestamp;
     state.lastCheckDate = today;
@@ -219,7 +219,7 @@ async function checkAndSendMusicWrap(dedicatedClient) {
   await saveMonitorState(state);
 
   if (sentCount > 0) {
-    log.info(`Done: ${sentCount}/${ACTIVE_MEMBERS.length} messages sent${anyFailed ? ' (partial — will retry remaining)' : ''}`);
+    log.info(`Done: ${sentCount}/${VIPS.length} messages sent${anyFailed ? ' (partial — will retry remaining)' : ''}`);
   }
 
   return !anyFailed;

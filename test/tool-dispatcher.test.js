@@ -10,7 +10,7 @@ import { executeTool, normalizeToolResult } from '../src/tools/index.js';
 
 const USER_CTX = { platform: constants.PLATFORM_WA_DEDICATED };
 const TOOL_DEFS = getToolsForUser({
-  isActiveMember: true,
+  isVip: true,
   isAdmin: false,
   platform: constants.PLATFORM_WA_DEDICATED,
   isGroup: false

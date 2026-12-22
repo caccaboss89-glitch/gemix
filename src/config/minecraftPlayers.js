@@ -5,8 +5,8 @@
 // The list is stored in src/data/minecraft.json (gitignored): an array of
 // phone numbers with the country code, written as the user likes ("+39 333
 // 123 4567", "393331234567"); only the digits count. It is independent of
-// active membership, and it is read only on WhatsApp, in private chats and
-// groups alike.
+// VIP status, and it is read only on WhatsApp, in private chats and groups
+// alike.
 //
 // A missing file means nobody may; an invalid one is reported and also means
 // nobody may.

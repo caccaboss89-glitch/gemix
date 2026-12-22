@@ -2,7 +2,7 @@
 //
 // Resolving who sent a WhatsApp message. Both accounts need the same two
 // things out of a raw wwebjs message — a display name and a stable
-// <digits>@c.us jid to key storage and membership on — and the raw fields are
+// <digits>@c.us jid to key storage and VIP lookup on — and the raw fields are
 // unreliable enough (device suffixes, @lid ids, missing contacts) that the
 // resolution order matters.
 

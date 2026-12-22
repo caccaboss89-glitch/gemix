@@ -6,7 +6,7 @@
  *   - the STATIC prefix (input[0], role:system; the system prompt on Claude);
  *   - the DYNAMIC Runtime block (per-turn role:user item, not system);
  *   - the full tool schema (function tools + native xAI tools) for that
- *     platform / membership;
+ *     platform / VIP status;
  *   - the structured-output schema (text.format, or Claude's outputFormat),
  *     when one applies;
  *   - on Claude cases, the single user message with a sample history and how

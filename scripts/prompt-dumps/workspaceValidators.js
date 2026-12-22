@@ -21,7 +21,7 @@ function _validateWorkspaceExecEnv(dump) {
 }
 
 function _validateWorkspaceToolDescriptions(platform) {
-  const tools = getToolsForUser({ isActiveMember: true, isAdmin: true, platform, isGroup: false });
+  const tools = getToolsForUser({ isVip: true, isAdmin: true, platform, isGroup: false });
   const byName = new Map(tools.filter(tool => tool?.function).map(tool => [
     tool.function.name,
     tool.function.description || ''

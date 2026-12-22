@@ -5,7 +5,7 @@
 
 import { createLogger } from './logger.js';
 import { getReadyDedicatedClient } from '../platforms/whatsapp/dedicatedClientRegistry.js';
-import { findMemberByWa, isAdmin } from '../config/members.js';
+import { findVipByWa, isAdmin } from '../config/vips.js';
 
 const log = createLogger('WaParticipants');
 
@@ -69,7 +69,7 @@ async function buildGroupParticipants(chat) {
 
   return [...byNumber.values()].map(p => ({
     ...p,
-    isAdmin: !p.isGemix && isAdmin(findMemberByWa(`${p.number}@c.us`))
+    isAdmin: !p.isGemix && isAdmin(findVipByWa(`${p.number}@c.us`))
   }));
 }
 

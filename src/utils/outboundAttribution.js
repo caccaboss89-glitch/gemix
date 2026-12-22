@@ -1,8 +1,8 @@
 import { OUTBOUND_ATTRIBUTION_PREFIX } from '../config/systemMessages.js';
 
-/** Resolve the active member's canonical name, or their platform display name. */
+/** Resolve the VIP's canonical name, or their platform display name. */
 function getOutboundAttributionName(userCtx) {
-  const raw = userCtx?.member?.name || userCtx?.userName;
+  const raw = userCtx?.vip?.name || userCtx?.userName;
   if (typeof raw !== 'string') return null;
   const name = raw.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
   return name || null;

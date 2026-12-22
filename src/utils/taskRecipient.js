@@ -5,15 +5,15 @@
 // (tools/scheduler.js) and the reminder listing (tools/taskReader.js) so both
 // surfaces describe the recipient the same way.
 
-import { findMemberByWa  } from '../config/members.js';
+import { findVipByWa  } from '../config/vips.js';
 
 /**
  * Build a recipient label for a task's destinations.
  * Returns '' when the reminder targets the caller themselves (self-reminder),
  * so callers can omit the recipient line entirely.
  *
- * - admin: the phone number, plus "(First Name)" when it belongs to an active member
- * - non-admin active member: the active member's first name (phone as a fallback)
+ * - admin: the phone number, plus "(First Name)" when it belongs to a VIP
+ * - non-admin VIP: the recipient VIP's first name (phone as a fallback)
  * - group destination: the localized group word, combined with any private recipient
  *
  * @param {object|null} destinations - task.destinations { whatsapp?, whatsappGroup? }
@@ -29,11 +29,11 @@ function formatTaskRecipient(destinations, { isAdmin = false, waJid = null, grou
 
   if (dest.whatsapp && dest.whatsapp !== waJid) {
     const phone = dest.whatsapp.split('@')[0].split(':')[0];
-    const member = findMemberByWa(dest.whatsapp);
+    const vip = findVipByWa(dest.whatsapp);
     if (isAdmin) {
-      label = member ? `${phone} (${member.name.split(' ')[0]})` : phone;
+      label = vip ? `${phone} (${vip.name.split(' ')[0]})` : phone;
     } else {
-      label = member ? member.name.split(' ')[0] : phone;
+      label = vip ? vip.name.split(' ')[0] : phone;
     }
   }
 

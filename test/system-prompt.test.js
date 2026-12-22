@@ -8,17 +8,17 @@ import {
 import constants from '../src/config/constants.js';
 import envConfig from '../src/config/env.js';
 
-const FIXTURE_MEMBERS = [{
-  name: 'Fixture Member',
+const FIXTURE_VIPS = [{
+  name: 'Fixture VIP',
   wa: '390000000099@c.us',
   email: 'fixture@example.invalid'
 }];
 
-const FIXTURE_MEMBERS_WITH_ADMIN = [
+const FIXTURE_VIPS_WITH_ADMIN = [
   {
-    name: 'Regular Member',
+    name: 'Regular VIP',
     wa: '390000000001@c.us',
-    email: 'member@example.invalid'
+    email: 'vip@example.invalid'
   },
   {
     name: 'Test Admin',
@@ -36,9 +36,9 @@ function promptFor(isAdmin) {
     platform: constants.PLATFORM_WA_DEDICATED,
     isGroup: false,
     chatId: 'fixture@c.us',
-    userName: isAdmin ? 'Test Admin' : 'Fixture Member',
-    userIdentity: { isActiveMember: true, isAdmin }
-  }, undefined, { activeMembers: FIXTURE_MEMBERS });
+    userName: isAdmin ? 'Test Admin' : 'Fixture VIP',
+    userIdentity: { isVip: true, isAdmin }
+  }, undefined, { vips: FIXTURE_VIPS });
 }
 
 test('Runtime tells the model when the current caller is the administrator', () => {
@@ -47,10 +47,10 @@ test('Runtime tells the model when the current caller is the administrator', () 
     isGroup: false,
     chatId: 'admin-fixture@c.us',
     userName: 'Test Admin',
-    userIdentity: { isActiveMember: true, isAdmin: true, member: { name: 'Test Admin', admin: true } },
+    userIdentity: { isVip: true, isAdmin: true, vip: { name: 'Test Admin', admin: true } },
     userWorkspace: null
   });
-  assert.match(runtime, /<Caller>Test Admin \(GemiX creator and administrator, active member\)/);
+  assert.match(runtime, /<Caller>Test Admin \(GemiX creator and administrator, VIP\)/);
 });
 
 function underProvider(provider, fn) {
@@ -68,26 +68,26 @@ function underProvider(provider, fn) {
 test('an injected prompt roster preserves admin-only identifiers without using deployment data', () => {
   assert.match(
     promptFor(true),
-    /<ActiveMembers>Fixture Member \(\+390000000099, fixture@example\.invalid\)<\/ActiveMembers>/
+    /<Vips>Fixture VIP \(\+390000000099, fixture@example\.invalid\)<\/Vips>/
   );
-  assert.match(promptFor(false), /<ActiveMembers>Fixture Member<\/ActiveMembers>/);
+  assert.match(promptFor(false), /<Vips>Fixture VIP<\/Vips>/);
   assert.doesNotMatch(
     promptFor(false),
     /390000000099|fixture@example\.invalid/
   );
 });
 
-test('a non-admin member sees the administrator labeled in the active members list', () => {
+test('a non-admin VIP sees the administrator labeled in the VIP list', () => {
   const prompt = buildStaticInstructions({
     platform: constants.PLATFORM_WA_DEDICATED,
     isGroup: false,
-    chatId: 'member-fixture@c.us',
-    userName: 'Regular Member',
-    userIdentity: { isActiveMember: true, isAdmin: false }
-  }, undefined, { activeMembers: FIXTURE_MEMBERS_WITH_ADMIN });
+    chatId: 'vip-fixture@c.us',
+    userName: 'Regular VIP',
+    userIdentity: { isVip: true, isAdmin: false }
+  }, undefined, { vips: FIXTURE_VIPS_WITH_ADMIN });
   assert.match(
     prompt,
-    /<ActiveMembers>Regular Member, Test Admin \(GemiX creator and administrator\)<\/ActiveMembers>/
+    /<Vips>Regular VIP, Test Admin \(GemiX creator and administrator\)<\/Vips>/
   );
 });
 
@@ -144,8 +144,8 @@ test('personal WhatsApp runtime never exposes spoken-reply defaults', () => {
     platform: constants.PLATFORM_WA_PERSONAL,
     isGroup: false,
     chatId: 'personal-fixture@c.us',
-    userName: 'Fixture Member',
-    userIdentity: { isActiveMember: true, isAdmin: false },
+    userName: 'Fixture VIP',
+    userIdentity: { isVip: true, isAdmin: false },
     userWorkspace: null
   }));
   assert.match(runtime, /<CurrentSettings scope="chat">/);
@@ -158,8 +158,8 @@ test('workspace runtime distinguishes an empty snapshot from unknown and failed 
     platform: constants.PLATFORM_WA_DEDICATED,
     isGroup: false,
     chatId: 'workspace-fixture@c.us',
-    userName: 'Fixture Member',
-    userIdentity: { isActiveMember: true, isAdmin: false }
+    userName: 'Fixture VIP',
+    userIdentity: { isVip: true, isAdmin: false }
   };
   const empty = buildDynamicRuntimeContext({
     ...base,
@@ -182,8 +182,8 @@ test('workspace runtime preserves a directory-only top-level snapshot', () => {
     platform: constants.PLATFORM_WA_DEDICATED,
     isGroup: false,
     chatId: 'workspace-dir-fixture@c.us',
-    userName: 'Fixture Member',
-    userIdentity: { isActiveMember: true, isAdmin: false },
+    userName: 'Fixture VIP',
+    userIdentity: { isVip: true, isAdmin: false },
     userWorkspace: { state: 'ready', total: 0, files: [], dirs: ['reports'], more: false }
   });
 
@@ -204,7 +204,7 @@ test('all dynamic Runtime text is XML-escaped', () => {
       { number: '390000000099', name: '<Injected>&', isGemix: false, isAdmin: true }
     ],
     settings: { effort: 'high', language: 'it', memory: '<Injected>&', updatedAt: null },
-    userIdentity: { isActiveMember: true, isAdmin: false },
+    userIdentity: { isVip: true, isAdmin: false },
     userWorkspace: {
       state: 'ready',
       total: 1,

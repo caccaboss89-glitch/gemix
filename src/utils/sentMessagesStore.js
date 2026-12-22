@@ -2,7 +2,7 @@
 //
 // Persistent log of messages GemiX submitted to OTHER users on a sender's
 // behalf (send_whatsapp_message / send_email). Only the last N outgoing
-// messages are kept per sender (shared across WhatsApp + email), so a member
+// messages are kept per sender (shared across WhatsApp + email), so a VIP
 // can later ask GemiX to inspect what outbound service accepted — even for old
 // messages, since these records have no time-based expiry (only the least
 // recent are dropped once the cap is exceeded).

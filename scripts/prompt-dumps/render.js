@@ -37,7 +37,7 @@ const {
 
 import workspaceRuntime from '../../src/sandbox/workspaceRuntime.js';
 import { ATOMIC_WRITE_SCRIPT } from '../../src/tools/workspace/mutation.js';
-import { CASES, MOCK_ACTIVE_MEMBERS } from './cases.js';
+import { CASES, MOCK_VIPS } from './cases.js';
 
 /** Tool names the workspace-runtime dump quotes verbatim. */
 const WORKSPACE_TOOL_NAMES = new Set(['list_files', 'search_files', 'read_file', 'write_file', 'edit_file', 'shell']);
@@ -273,7 +273,7 @@ function renderCase(id) {
     reviewedAt: suppliedSettings?.reviewedAt || null
   };
 
-  const staticPart = buildStaticInstructions(ctx, undefined, { activeMembers: MOCK_ACTIVE_MEMBERS });
+  const staticPart = buildStaticInstructions(ctx, undefined, { vips: MOCK_VIPS });
   const dynamicPart = buildDynamicRuntimeContext(ctx);
 
   const identity = ctx.userIdentity || {};
@@ -284,7 +284,7 @@ function renderCase(id) {
   };
   const tools = getToolsForUser({
     ...userCtx,
-    isActiveMember: Boolean(identity.isActiveMember),
+    isVip: Boolean(identity.isVip),
     isAdmin: Boolean(identity.isAdmin),
     isMinecraftPlayer: Boolean(identity.isMinecraftPlayer)
   });
@@ -326,7 +326,7 @@ function renderWorkspaceRuntimeDump() {
     command: ['/bin/bash', '-c', ATOMIC_WRITE_SCRIPT, 'workspace_text_write', '/workspace/report.md']
   });
   const tools = getToolsForUser({
-    isActiveMember: true,
+    isVip: true,
     isAdmin: true,
     platform: PLATFORM_WA_DEDICATED,
     isGroup: false

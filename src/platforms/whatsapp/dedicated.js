@@ -125,7 +125,7 @@ async function onDedicatedMessage(msg) {
   log.info('\nIncoming message');
   log.info(`   User: ${userName}${isGroup ? ` (Group: ${chat.name})` : ''}`);
   log.info(`   Payload: textChars=${String(msg.body || '').length}, media=${Boolean(msg.hasMedia)}`);
-  log.info(`   Active member: ${userIdentity.isActiveMember}`);
+  log.info(`   VIP: ${userIdentity.isVip}`);
 
   const messageKey = _waMessageKey(msg);
   if (!messageKey) log.warn('   WA dedicated message without stable key — may duplicate in history');

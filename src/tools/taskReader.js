@@ -42,7 +42,7 @@ function _taskList(data, label) {
  * @param {string} taskFileId - The user's task file ID (e.g., 'member_test_user' or 'wa_390000000000')
  * @param {string|null} groupTaskFileId - The group's task file ID for group-specific tasks, or null
  * @param {boolean} includeGroup - Whether to include group tasks in the result
- * @param {object} [ctx] - Caller context { isAdmin, isActiveMember, waJid } for recipient display
+ * @param {object} [ctx] - Caller context { isAdmin, isVip, waJid } for recipient display
  * @param {object} [page] - Optional `{ limit, cursor }` page controls.
  * @returns {object} A compact summary plus one page of stable task records.
  */

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { getRomeISO, formatTimestamp, convertRomeLocalToISO, checkDSTAmbiguousHour } from '../utils/time.js';
-import { resolveActiveMemberByName } from '../config/members.js';
+import { resolveVipByName } from '../config/vips.js';
 import { normalizePhoneToJid } from './whatsappSender.js';
 import { normalizeMarkdown, stripOutgoingDeliveryArtifacts } from '../utils/text.js';
 import { parseRecurrenceRule, describeRecurrence, toRomeISO, isDateSkipped } from '../utils/recurrence.js';
@@ -80,9 +80,9 @@ function _privateRecipient(whatsapp, ctx) {
   const recipient = whatsapp.recipient || {};
   try {
     if (ctx.isAdmin && recipient.phone) return { jid: normalizePhoneToJid(recipient.phone) };
-    if ((ctx.isAdmin || ctx.isActiveMember) && recipient.name) {
-      const resolved = resolveActiveMemberByName(recipient.name);
-      return resolved.ok ? { jid: resolved.member.wa } : { error: resolved.error };
+    if ((ctx.isAdmin || ctx.isVip) && recipient.name) {
+      const resolved = resolveVipByName(recipient.name);
+      return resolved.ok ? { jid: resolved.vip.wa } : { error: resolved.error };
     }
     if (ctx.waJid) return { jid: ctx.waJid };
     return { error: 'No WhatsApp number available for a private reminder.' };
@@ -109,8 +109,8 @@ function _resolveDestination(whatsapp, ctx) {
   if (whatsapp && hasExplicitRecipient && !whatsapp.toGroup && !whatsapp.toPrivate) {
     whatsapp.toPrivate = true;
   }
-  if (whatsapp?.toPrivate && hasExplicitRecipient && !ctx.isAdmin && !ctx.isActiveMember) {
-    return { error: 'Specific WhatsApp recipient only available for active members or admin.' };
+  if (whatsapp?.toPrivate && hasExplicitRecipient && !ctx.isAdmin && !ctx.isVip) {
+    return { error: 'Specific WhatsApp recipient only available for VIPs or admin.' };
   }
 
   let fileId = isGroupTask ? ctx.groupTaskFileId : ctx.taskFileId;

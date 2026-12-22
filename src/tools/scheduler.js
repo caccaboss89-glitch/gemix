@@ -5,7 +5,7 @@
 // serializes a fixed JSON `{ success, message?, error?, ... }` envelope.
 //
 // Schedules tasks (one-time or recurring) for WhatsApp delivery (private or group).
-// Validates dates against DST, 1-year limit, permissions (admin/active member for recipients).
+// Validates dates against DST, 1-year limit, permissions (admin/VIP for recipients).
 // Uses taskStore for persistence, time utils for Rome timezone handling, and builds
 // human-readable confirmation messages with recipient/recurrence details.
 
@@ -50,7 +50,7 @@ function _batchFailure(error, requestedCount = 0) {
  *   repeat?: RRULE string (e.g. "FREQ=DAILY;INTERVAL=2"),
  *   whatsapp: { toGroup?, toPrivate?, recipient?: { name?, phone? } }
  * }
- * @param {object} ctx - Context { taskFileId, groupTaskFileId, userId, userName, waJid, isActiveMember, isAdmin, isGroup, groupId }
+ * @param {object} ctx - Context { taskFileId, groupTaskFileId, userId, userName, waJid, isVip, isAdmin, isGroup, groupId }
  * @returns {object} Stable count/tasks/results/ids/errors fields, retry indices
  *   and one human-readable verification note.
  */

@@ -4,7 +4,7 @@
 // ISSUES list; the orchestrator exits non-zero when it is non-empty.
 //
 // Case selection is always derived from the case ctx itself (platform,
-// membership, userWorkspace, settings…) rather than hard-coded id lists, so
+// VIP status, userWorkspace, settings…) rather than hard-coded id lists, so
 // adding or renumbering a case in cases.js never silently skips a check.
 
 import constants from '../../src/config/constants.js';
@@ -35,7 +35,7 @@ import { validateWorkspaceRuntimeDump } from './workspaceValidators.js';
 /** Remove program data whose literal contents are not model instructions. */
 function _withoutStaticProgramData(text) {
   return String(text || '')
-    .replace(/<ActiveMembers>[\s\S]*?<\/ActiveMembers>/g, '');
+    .replace(/<Vips>[\s\S]*?<\/Vips>/g, '');
 }
 
 // -- Case groupings, all derived from CASES --------------------------------
@@ -44,8 +44,8 @@ const caseIds = Object.keys(CASES).map(Number);
 const _ctx = (id) => CASES[id].ctx;
 const _is = (pred) => caseIds.filter(i => pred(_ctx(i)));
 
-const NON_ACTIVE_CASES = _is(c => c.userIdentity?.isActiveMember === false);
-const NON_ADMIN_ACTIVE_CASES = _is(c => c.userIdentity?.isActiveMember !== false && !c.userIdentity?.isAdmin);
+const NON_VIP_CASES = _is(c => !c.userIdentity?.isVip);
+const NON_ADMIN_VIP_CASES = _is(c => c.userIdentity?.isVip && !c.userIdentity?.isAdmin);
 const VOICE_CASES = caseIds.filter(i => getCapabilities(_ctx(i)).voiceReply);
 const CUSTOM_SETTINGS_CASES = _is(c => c.settings !== undefined);
 const REVIEW_DUE_CASES = _is(c => c.settingsReviewDue === true);
@@ -101,7 +101,7 @@ function _validateStaticShape(staticPart, prompt, caseId) {
   // skill index spans several lines, so its closing tag opens one too.
   for (const line of staticPart.split('\n')) {
     if (!line.startsWith('<')) continue;
-    if (/^<\/?(ActiveMembers|Skills)>/.test(line)) continue;
+    if (/^<\/?(Vips|Skills)>/.test(line)) continue;
     ISSUES.push({ caseId, msg: `static instruction rendered as XML: ${line.slice(0, 48)}` });
     break;
   }
@@ -285,26 +285,26 @@ function _validateAudience(staticPart, id, caseId) {
     ISSUES.push({ caseId, msg: 'missing "## Who you are talking to" body' });
     return;
   }
-  const isNonActive = NON_ACTIVE_CASES.includes(id);
+  const isNonVip = NON_VIP_CASES.includes(id);
   // Read the branch off the section's opening line, which is where
   // buildAudienceLines states it. Scanning the whole section would also hit
-  // the active branch's closing "Someone who is not an active member gets
-  // none of it", and pinning an exact sentence breaks on any rewording.
+  // the VIP branch's closing "Someone who is not a VIP gets none of it", and
+  // pinning an exact sentence breaks on any rewording.
   const branchLine = audience.trim().split('\n')[0] || '';
-  const saysActive = /\bis an active\b/.test(branchLine);
-  const saysNotActive = /\bis not an active\b/.test(branchLine);
-  if (saysActive === saysNotActive) {
-    ISSUES.push({ caseId, msg: 'audience section must state exactly one membership branch' });
-  } else if (isNonActive !== saysNotActive) {
-    ISSUES.push({ caseId, msg: `audience branch does not match the caller (non-active case: ${isNonActive})` });
+  const saysVip = /\bis a VIP\b/.test(branchLine);
+  const saysNotVip = /\bis not a VIP\b/.test(branchLine);
+  if (saysVip === saysNotVip) {
+    ISSUES.push({ caseId, msg: 'audience section must state exactly one VIP branch' });
+  } else if (isNonVip !== saysNotVip) {
+    ISSUES.push({ caseId, msg: `audience branch does not match the caller (non-VIP case: ${isNonVip})` });
   }
   // The player list is its own privilege: only a listed player hears of it,
-  // whatever their membership.
+  // whatever their VIP status.
   const ctx = _ctx(id);
   const isPlayer = getToolsForUser({
     platform: ctx.platform,
     isGroup: Boolean(ctx.isGroup),
-    isActiveMember: Boolean(ctx.userIdentity?.isActiveMember),
+    isVip: Boolean(ctx.userIdentity?.isVip),
     isAdmin: Boolean(ctx.userIdentity?.isAdmin),
     isMinecraftPlayer: Boolean(ctx.userIdentity?.isMinecraftPlayer)
   }).some(tool => tool.function?.name === 'minecraft_server');
@@ -314,24 +314,24 @@ function _validateAudience(staticPart, id, caseId) {
   if (!isPlayer && /Minecraft/.test(staticPart)) {
     ISSUES.push({ caseId, msg: 'a caller who is not a listed player must not hear about Minecraft' });
   }
-  if (isNonActive) {
-    if (/<ActiveMembers>/.test(audience)) {
-      ISSUES.push({ caseId, msg: 'non-active caller must not get the ActiveMembers roster' });
+  if (isNonVip) {
+    if (/<Vips>/.test(audience)) {
+      ISSUES.push({ caseId, msg: 'non-VIP caller must not get the Vips roster' });
     }
   } else {
-    if (!/<ActiveMembers>[^\n]*<\/ActiveMembers>/.test(audience)) {
-      ISSUES.push({ caseId, msg: 'active member missing the ActiveMembers roster' });
+    if (!/<Vips>[^\n]*<\/Vips>/.test(audience)) {
+      ISSUES.push({ caseId, msg: 'VIP missing the Vips roster' });
     }
     // The roster carries identifiers only for the admin, names only otherwise.
-    const hasIdentifiers = /<ActiveMembers>[^\n]*@[^\n]*<\/ActiveMembers>/.test(audience);
-    if (NON_ADMIN_ACTIVE_CASES.includes(id) === hasIdentifiers) {
+    const hasIdentifiers = /<Vips>[^\n]*@[^\n]*<\/Vips>/.test(audience);
+    if (NON_ADMIN_VIP_CASES.includes(id) === hasIdentifiers) {
       ISSUES.push({ caseId, msg: 'roster detail does not match admin status (identifiers are admin-only)' });
     }
-    // The membership is stated through the tools it grants, all of them.
+    // VIP status is stated through the tools it grants, all of them.
     const reach = ['send_whatsapp_message', 'send_email', 'read_music_stats', 'read_sent_messages'];
     const missing = reach.filter(t => !audience.includes(t));
     if (missing.length > 0) {
-      ISSUES.push({ caseId, msg: `audience does not name the member tools: ${missing.join(',')}` });
+      ISSUES.push({ caseId, msg: `audience does not name the VIP tools: ${missing.join(',')}` });
     }
   }
 }
@@ -484,7 +484,7 @@ function _validateQuotaLine(dynamicPart, id, caseId) {
   const liveNames = new Set(getToolsForUser({
     platform: ctx.platform,
     isGroup: Boolean(ctx.isGroup),
-    isActiveMember: Boolean(ctx.userIdentity?.isActiveMember),
+    isVip: Boolean(ctx.userIdentity?.isVip),
     isAdmin: Boolean(ctx.userIdentity?.isAdmin)
   }).map(tool => tool.function?.name || tool.type));
   const labels = [];

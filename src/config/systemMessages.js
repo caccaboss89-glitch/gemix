@@ -21,10 +21,10 @@ const RELEASE_NOTIFICATION_PREFIX = '🚀 *Nuova release GemiX:';
 
 // -- Music wrap ------------------------------------------------------------
 
-/** Music wrap monthly notification sent to all active members (the month varies). */
+/** Music wrap monthly notification sent to all VIPs (the month varies). */
 const MUSIC_WRAP_PREFIX = '🎵 *Wrap di';
 
-// -- Cross-member outbound attribution --------------------------------------
+// -- Relayed message attribution --------------------------------------------
 
 /** Program-added header that identifies who requested an outbound message. */
 const OUTBOUND_ATTRIBUTION_PREFIX = 'Messaggio inviato da GemiX per conto di:';
@@ -174,9 +174,9 @@ const PRIVACY_WIPE_FAILED_MESSAGE =
   '⚠️ *Eliminazione non riuscita*\n\nNon è stato possibile eliminare tutti i tuoi dati per un errore tecnico. '
   + 'Contatta l\'amministratore.';
 
-/** Active members keep their registry entry: only the admin can remove it. */
-const PRIVACY_MEMBER_CONTACT_NOTE =
-  'Nome, numero e indirizzo email restano nel registro dei membri attivi: per rimuovere anche quelli, '
+/** VIPs keep their entry in the VIP list: only the admin can remove it. */
+const PRIVACY_VIP_CONTACT_NOTE =
+  'Nome, numero e indirizzo email restano nella lista VIP: per rimuovere anche quelli, '
   + 'contatta l\'amministratore.';
 
 /**
@@ -184,7 +184,7 @@ const PRIVACY_MEMBER_CONTACT_NOTE =
  * in figures so the copy cannot drift from the limits in constants.js (which
  * cannot be imported here: it is constants.js that imports this file).
  *
- * @param {{ isActiveMember?: boolean, hasAttachments?: boolean }} [opts]
+ * @param {{ isVip?: boolean, hasAttachments?: boolean }} [opts]
  *   hasAttachments adds the reassurance about the files that came with this very
  *   message: it only makes sense when there were any.
  * @returns {string}
@@ -214,15 +214,15 @@ function buildPrivacyNoticeMessage(opts = {}) {
     + 'preferenze, promemoria, file generati e log API diagnostici. Non può ritirare messaggi o segnalazioni già '
     + 'consegnati fuori dalla chat. Puoi usarlo in qualunque momento.'
   );
-  if (opts.isActiveMember) {
-    lines.push('', PRIVACY_MEMBER_CONTACT_NOTE);
+  if (opts.isVip) {
+    lines.push('', PRIVACY_VIP_CONTACT_NOTE);
   }
   return lines.join('\n');
 }
 
 /**
  * Confirmation that the wipe succeeded.
- * @param {{ isActiveMember?: boolean }} [opts]
+ * @param {{ isVip?: boolean }} [opts]
  * @returns {string}
  */
 function buildPrivacyWipeDoneMessage(opts = {}) {
@@ -232,8 +232,8 @@ function buildPrivacyWipeDoneMessage(opts = {}) {
     'Ho svuotato questa chat ed eliminato dal server i dati che GemiX conservava per questa chat: cronologia, '
     + 'allegati, trascrizioni dei miei messaggi vocali, preferenze salvate, promemoria, file generati e log API diagnostici.'
   ];
-  if (opts.isActiveMember) {
-    lines.push('', PRIVACY_MEMBER_CONTACT_NOTE);
+  if (opts.isVip) {
+    lines.push('', PRIVACY_VIP_CONTACT_NOTE);
   }
   return lines.join('\n');
 }

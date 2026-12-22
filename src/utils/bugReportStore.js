@@ -18,7 +18,7 @@ function _contextSnapshot(context = {}) {
     chat_id: typeof context.chatId === 'string' ? context.chatId.slice(0, 200) : null,
     user_id: typeof context.userId === 'string' ? context.userId.slice(0, 200) : null,
     task_file_id: typeof context.taskFileId === 'string' ? context.taskFileId.slice(0, 200) : null,
-    is_active_member: Boolean(context.isActiveMember)
+    is_vip: Boolean(context.isVip)
   };
 }
 

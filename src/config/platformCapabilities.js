@@ -17,7 +17,7 @@ const PROFILE = {
   WA_DEDICATED_GROUP: 'wa_dedicated_group'
 };
 
-/** Tool names that may appear at runtime (before admin/active-member trimming). */
+/** Tool names that may appear at runtime (before admin/VIP trimming). */
 const TOOL = {
   SEARCH_WEB: 'search_web',
   READ_PAGE: 'read_page',
@@ -82,8 +82,8 @@ function getCapabilities(ctx) {
 }
 
 function toolUnavailableMessage(toolName, opts = {}) {
-  if (opts.isActiveMember === false && MEMBER_GATED_TOOLS.includes(toolName)) {
-    return `"${toolName}" is only available to active members.`;
+  if (!opts.isVip && VIP_ONLY_TOOLS.includes(toolName)) {
+    return `"${toolName}" is only available to VIPs.`;
   }
   return `Tool "${toolName}" is not available in the current context.`;
 }
@@ -93,25 +93,25 @@ function _hasTool(toolNames, name) {
   return toolNames instanceof Set && toolNames.has(name);
 }
 
-/** Tools gated on active server membership (omitted from schema when caller is not active). */
-const MEMBER_GATED_TOOLS = [
+/** Tools gated on VIP status (omitted from schema when the caller is not a VIP). */
+const VIP_ONLY_TOOLS = [
   TOOL.SEND_WHATSAPP,
   TOOL.SEND_EMAIL,
   TOOL.READ_MUSIC_STATS,
   TOOL.READ_SENT_MESSAGES
 ];
 
-/** Where a non-member's reminders can land: never anyone else's chat. */
-const NON_MEMBER_REMINDER_LINE = {
+/** Where a non-VIP's reminders can land: never anyone else's chat. */
+const NON_VIP_REMINDER_LINE = {
   [PROFILE.WA_PERSONAL]: 'Reminders you schedule reach only them, in their private chat with the dedicated GemiX account.',
   [PROFILE.WA_DEDICATED_PRIVATE]: 'Reminders you schedule are delivered to this chat, never to anyone else.',
   [PROFILE.WA_DEDICATED_GROUP]: 'Reminders you schedule go to this group or to their own private chat with you, never '
     + 'to anyone else.'
 };
 
-/** Why a listed player holds the Minecraft tools, whatever their membership. */
-const MINECRAFT_PLAYER_LINE = 'They are also on the admin\'s list of Minecraft players, which is separate from active '
-  + 'membership: that list alone is what puts minecraft_server and minecraft_command in your hands, and someone who '
+/** Why a listed player holds the Minecraft tools, whatever their VIP status. */
+const MINECRAFT_PLAYER_LINE = 'They are also on the admin\'s list of Minecraft players, which is separate from VIP '
+  + 'status: that list alone is what puts minecraft_server and minecraft_command in your hands, and someone who '
   + 'is not on it gets neither.';
 
 /** "a, b and c" — keeps the tool lists readable inside a sentence. */
@@ -121,13 +121,13 @@ function _andList(items) {
 }
 
 /**
- * Body of "Who you are talking to": what active membership unlocks, or what the
+ * Body of "Who you are talking to": what VIP status unlocks, or what the
  * caller does not get without it. Both branches read the live tool set, so the
  * text never promises a tool that is missing from this turn's schema. The tools
  * are named, never explained — what each one does is in its own description.
  *
  * @param {string} profile
- * @param {{ isActiveMember?: boolean, toolNames?: Set<string>, adminName?: string|null }} [opts] -
+ * @param {{ isVip?: boolean, toolNames?: Set<string>, adminName?: string|null }} [opts] -
  *   adminName names GemiX's creator to a caller who has no roster to find them in
  */
 function buildAudienceLines(profile, opts = {}) {
@@ -135,40 +135,39 @@ function buildAudienceLines(profile, opts = {}) {
   // The player list is its own privilege, granted alongside either branch.
   const minecraft = has(TOOL.MINECRAFT_SERVER) ? [MINECRAFT_PLAYER_LINE] : [];
 
-  if (opts.isActiveMember === false) {
-    // Nothing here names the other members: the roster belongs to active
-    // members only.
+  if (!opts.isVip) {
+    // Nothing here names the VIPs: the roster belongs to them alone.
     const lines = [
-      'The person writing this is not an active member, so you are the ordinary assistant here: '
+      'The person writing this is not a VIP, so you are the ordinary assistant here: '
       + 'you handle what they ask in this chat, and nothing you do reaches anyone outside it.'
     ];
     const admin = opts.adminName ? `the admin, ${opts.adminName}, who created GemiX and` : 'the admin, who';
-    const missing = MEMBER_GATED_TOOLS.filter(t => !has(t));
+    const missing = VIP_ONLY_TOOLS.filter(t => !has(t));
     if (missing.length) {
       lines.push(
-        `${_andList(missing)} take active-member status, so they are not in your tool list this turn. `
-        + 'Do not try to invoke them. If you are asked for one, say plainly that it is reserved to active members '
-        + `by design, not a fault, and that only ${admin} keeps the list of active members, can change that.`
+        `${_andList(missing)} take VIP status, so they are not in your tool list this turn. `
+        + 'Do not try to invoke them. If you are asked for one, say plainly that it is reserved to VIPs '
+        + `by design, not a fault, and that only ${admin} keeps the VIP list, can change that.`
       );
     }
     if (has(TOOL.SCHEDULE)) {
-      lines.push(NON_MEMBER_REMINDER_LINE[profile]);
+      lines.push(NON_VIP_REMINDER_LINE[profile]);
     }
     return [...lines, ...minecraft];
   }
 
   const lines = [
-    'The person writing is an active server member, so you are their custom assistant rather than the ordinary '
-    + 'one: you know who the other members are, and you can act outside this chat.'
+    'The person writing is a VIP, so you are their custom assistant rather than the ordinary '
+    + 'one: you know who the other VIPs are, and you can act outside this chat.'
   ];
-  const granted = MEMBER_GATED_TOOLS.filter(has);
+  const granted = VIP_ONLY_TOOLS.filter(has);
   if (granted.length > 0) {
-    let unlocked = `That membership is what puts ${_andList(granted)} in your hands`;
+    let unlocked = `That status is what puts ${_andList(granted)} in your hands`;
     unlocked += has(TOOL.SCHEDULE)
-      ? ', and why schedule_tasks can leave a reminder on another member\'s phone and not only on the person '
+      ? ', and why schedule_tasks can leave a reminder on another VIP\'s phone and not only on the person '
         + 'in front of you.'
       : '.';
-    lines.push(`${unlocked} Someone who is not an active member gets none of it.`);
+    lines.push(`${unlocked} Someone who is not a VIP gets none of it.`);
   }
   return [...lines, ...minecraft];
 }

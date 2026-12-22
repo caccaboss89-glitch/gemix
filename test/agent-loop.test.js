@@ -36,7 +36,7 @@ function handlerContext(t) {
   const ctx = {
     platform: constants.PLATFORM_WA_DEDICATED, userId: `${id}@c.us`, chatId: `${id}@c.us`, waJid: `${id}@c.us`,
     content: 'hello', history: [], isGroup: false,
-    userIdentity: { isActiveMember: true, isAdmin: true, member: null, taskFileId: id }
+    userIdentity: { isVip: true, isAdmin: true, vip: null, taskFileId: id }
   };
   t.after(() => fs.rmSync(getWorkspaceMetaDir(resolveWorkspaceId(ctx)), { recursive: true, force: true }));
   return ctx;
@@ -181,9 +181,9 @@ test('the real handler consumes a structured reply through the provider seam', a
       history: [],
       isGroup: false,
       userIdentity: {
-        isActiveMember: true,
+        isVip: true,
         isAdmin: false,
-        member: null,
+        vip: null,
         taskFileId: `wa_${waJid}`
       }
     };

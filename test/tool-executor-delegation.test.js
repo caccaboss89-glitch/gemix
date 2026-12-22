@@ -70,11 +70,11 @@ test('task executor receives the group arguments', async () => {
   assert.equal(result.errors.length, 1);
 });
 
-test('delivery executor receives membership context', async () => {
+test('delivery executor receives VIP context', async () => {
   const result = await registered('send_email', DELIVERY_TOOL_EXECUTORS)({
-    args: {}, userCtx: { isActiveMember: false }, deliveryCtx: {}
+    args: {}, userCtx: { isVip: false }, deliveryCtx: {}
   });
-  assert.match(result.error, /Only active members/);
+  assert.match(result.error, /Only VIPs/);
 });
 
 test('preference executor receives the settings identity', async () => {

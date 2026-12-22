@@ -120,7 +120,7 @@ async function _runQuery({ ctx, prepared, turnBudgets, responseCtx, profile, wai
   // each call is still re-authorized against the tools the user holds then.
   const liveTools = () => getToolsForUser({
     ...userCtx,
-    isActiveMember: ctx.userIdentity.isActiveMember,
+    isVip: ctx.userIdentity.isVip,
     isAdmin: Boolean(ctx.userIdentity.isAdmin)
   });
   const tools = liveTools();

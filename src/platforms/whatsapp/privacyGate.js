@@ -57,7 +57,7 @@ function buildWhatsAppPrivacyIntercept({ chat, platform, isGroup, log }) {
     const speaker = latest || entries[0];
     const waJid = speaker && speaker.phoneJid;
     const identity = (speaker && speaker.userIdentity) || {};
-    const isActiveMember = Boolean(identity.isActiveMember);
+    const isVip = Boolean(identity.isVip);
 
     if (_batchIsWipeCommand(entries)) {
       log.info(`   Privacy wipe requested by ${waJid} — erasing chat and stored data (no AI call)`);
@@ -74,7 +74,7 @@ function buildWhatsAppPrivacyIntercept({ chat, platform, isGroup, log }) {
       });
       return {
         response: systemReply(
-          ok ? buildPrivacyWipeDoneMessage({ isActiveMember }) : PRIVACY_WIPE_FAILED_MESSAGE
+          ok ? buildPrivacyWipeDoneMessage({ isVip }) : PRIVACY_WIPE_FAILED_MESSAGE
         )
       };
     }
@@ -86,7 +86,7 @@ function buildWhatsAppPrivacyIntercept({ chat, platform, isGroup, log }) {
     const hasAttachments = entries.some(e => e && e.msg && e.msg.hasMedia);
     log.info(`   First request from ${waJid} — sending the privacy notice instead (attachments not downloaded)`);
     return {
-      response: systemReply(buildPrivacyNoticeMessage({ isActiveMember, hasAttachments })),
+      response: systemReply(buildPrivacyNoticeMessage({ isVip, hasAttachments })),
       // Only after the notice is really on its way: a delivery failure must
       // leave the person un-informed so the next message shows it again.
       onDelivered: () => markInformed(waJid)

@@ -34,7 +34,7 @@ import { WORKSPACE_TOOLS } from './tools/workspaceCatalog.js';
 
 /**
  * @typedef {object} ToolContext
- * @property {boolean} [isActiveMember]
+ * @property {boolean} [isVip]
  * @property {boolean} [isAdmin]
  * @property {boolean} [isMinecraftPlayer]
  * @property {string} platform
@@ -74,7 +74,7 @@ const DEFERRED_TOOLS = new Set([
  */
 function getToolsForUser(toolCtx) {
   const chatProfile = resolveProfile(toolCtx);
-  const isActiveMember = Boolean(toolCtx.isActiveMember);
+  const isVip = Boolean(toolCtx.isVip);
   const isAdmin = Boolean(toolCtx.isAdmin);
   const isGroup = chatProfile === PROFILE.WA_DEDICATED_GROUP;
   const isPersonalChat = chatProfile === PROFILE.WA_PERSONAL;
@@ -96,23 +96,23 @@ function getToolsForUser(toolCtx) {
   // universal local-file gateway.
   tools.push(...WORKSPACE_TOOLS);
 
-  if (isActiveMember) {
+  if (isVip) {
     tools.push(buildEmailTool(isAdmin));
     tools.push(buildWhatsAppTool(isAdmin));
   }
 
-  tools.push(buildScheduleTasksTool(isActiveMember, isAdmin, isGroup, isPersonalChat));
-  tools.push(buildReadMyTasksTool(isGroup, isActiveMember || isAdmin));
+  tools.push(buildScheduleTasksTool(isVip, isAdmin, isGroup, isPersonalChat));
+  tools.push(buildReadMyTasksTool(isGroup, isVip || isAdmin));
   tools.push(buildRemoveMyTasksTool(isGroup));
   tools.push(buildManagePreferencesTool(isGroup, isPersonalChat));
   tools.push(TOOL_TOGGLE_RELEASE_NOTIFY);
 
-  if (isActiveMember) {
+  if (isVip) {
     tools.push(TOOL_READ_MUSIC_STATS);
     tools.push(buildReadSentMessagesTool(isAdmin));
   }
 
-  // The Minecraft server belongs to its own player list, not to membership;
+  // The Minecraft server belongs to its own player list, not to VIP status;
   // the PC's power belongs to the admin alone, player or not.
   if (isMinecraftEnabled()) {
     if (toolCtx.isMinecraftPlayer) {

@@ -4,7 +4,7 @@
  * Meant for a release whose GemiX should not be steered by the replies an
  * older one left in the chats: the history window reads those chats, so once
  * they are empty every conversation starts fresh. Nothing GemiX stores on the
- * server is touched (reminders, preferences, workspaces, members, privacy
+ * server is touched (reminders, preferences, workspaces, the VIP list, privacy
  * notices...): erasing those is what the /clear command is for.
  *
  * It works on the running bot: it attaches to the dedicated account's Chrome
