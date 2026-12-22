@@ -22,14 +22,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const MAINTENANCE_RELEASE_NOTIFY_COMMAND = '/updates';
 
-const PLATFORM_DISCORD = 'discord';
 const PLATFORM_WA_DEDICATED = 'whatsapp_dedicated';
 const PLATFORM_WA_PERSONAL = 'whatsapp_personal';
-
-/** True for either WhatsApp account. Use this instead of matching the string prefix. */
-function isWhatsAppPlatform(platform) {
-  return platform === PLATFORM_WA_DEDICATED || platform === PLATFORM_WA_PERSONAL;
-}
 
 const WORKSPACE_TTL_MS = 4 * 60 * 60 * 1000;
 
@@ -229,10 +223,8 @@ export default {
   MAX_VIDEO_DURATION_S: 120,
 
   // Platforms
-  PLATFORM_DISCORD,
   PLATFORM_WA_DEDICATED,
   PLATFORM_WA_PERSONAL,
-  isWhatsAppPlatform,
 
   // Meta AI: WhatsApp's built-in assistant (@13135550002). Users may summon it;
   // GemiX must never tag it (stripped on outgoing messages). Not listed in the

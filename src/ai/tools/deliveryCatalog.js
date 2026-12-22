@@ -1,7 +1,7 @@
 // src/ai/tools/deliveryCatalog.js
 //
 // Outbound delivery and sent-message audit schemas. These builders vary by
-// membership, admin status and whether the platform keeps the sent-message log.
+// membership and admin status.
 
 import constants from '../../config/constants.js';
 import { makeTool } from './schema.js';
@@ -52,7 +52,7 @@ function buildWhatsAppTool(isAdmin) {
   });
 }
 
-function buildEmailTool(isAdmin, hasSentLog) {
+function buildEmailTool(isAdmin) {
   const recipientProps = isAdmin
     ? {
       email: {
@@ -66,7 +66,7 @@ function buildEmailTool(isAdmin, hasSentLog) {
   return makeTool({
     name: 'send_email',
     description: 'Delivery tool — submit an email. A successful result means the mail service accepted the outbound send, not inbox delivery or reading. Body and attachments travel in one SMTP send, so success covers both together; a `degraded` result means the message went through but not every attachment could be resolved. Outbound only: you cannot read the user\'s inbox or any email others sent them (replies included). '
-      + (hasSentLog ? 'To review what GemiX already sent on their behalf, use read_sent_messages. ' : '')
+      + 'To review what GemiX already sent on their behalf, use read_sent_messages. '
       + 'The program adds the current caller\'s attribution to the body automatically; provide only the intended message content.',
     properties: {
       subject: { type: 'string', minLength: 1, description: 'Email subject' },

@@ -132,11 +132,6 @@ async function callLyriaStreaming(model, apiUrl, body, apiKey, signal) {
 }
 
 async function musicCreator(prompt, userCtx) {
-  const isWhatsApp = constants.isWhatsAppPlatform(userCtx.platform);
-  if (!isWhatsApp) {
-    return { toolResult: { success: false, error: 'This tool is only available on WhatsApp.' }, attachments: [] };
-  }
-
   const userId = userCtx.waJid || userCtx.userId;
   const userIsAdmin = Boolean(userCtx.isAdmin);
   const signal = userCtx.turnBudget?.signal;

@@ -2,10 +2,8 @@
 // unavailable-tool messages. Keeps intentional platform differences explicit.
 
 import constants from './constants.js';
-import { PRIVACY_WIPE_COMMAND } from './systemMessages.js';
 
 const {
-  PLATFORM_DISCORD,
   PLATFORM_WA_PERSONAL,
   PLATFORM_WA_DEDICATED,
   MAX_AUDIO_DURATION_S,
@@ -16,8 +14,7 @@ const {
 const PROFILE = {
   WA_PERSONAL: 'wa_personal',
   WA_DEDICATED_PRIVATE: 'wa_dedicated_private',
-  WA_DEDICATED_GROUP: 'wa_dedicated_group',
-  DISCORD_THREAD: 'discord_thread'
+  WA_DEDICATED_GROUP: 'wa_dedicated_group'
 };
 
 /** Tool names that may appear at runtime (before admin/active-member trimming). */
@@ -43,7 +40,6 @@ const TOOL = {
   TOGGLE_RELEASE: 'toggle_release_notify',
   READ_MUSIC_STATS: 'read_music_stats',
   READ_SENT_MESSAGES: 'read_sent_messages',
-  FORMAL_PDF: 'generate_formal_request_pdf',
   BUG_REPORT: 'bug_report',
   LOAD_TOOLS: 'load_tools',
   MINECRAFT_SERVER: 'minecraft_server',
@@ -54,7 +50,6 @@ const TOOL = {
 const CAPS = {
   [PROFILE.WA_PERSONAL]: {
     platform: PLATFORM_WA_PERSONAL,
-    isDiscord: false,
     isWhatsApp: true,
     isGroup: false,
     longTermMemory: true,
@@ -65,7 +60,6 @@ const CAPS = {
   },
   [PROFILE.WA_DEDICATED_PRIVATE]: {
     platform: PLATFORM_WA_DEDICATED,
-    isDiscord: false,
     isWhatsApp: true,
     isGroup: false,
     longTermMemory: true,
@@ -76,7 +70,6 @@ const CAPS = {
   },
   [PROFILE.WA_DEDICATED_GROUP]: {
     platform: PLATFORM_WA_DEDICATED,
-    isDiscord: false,
     isWhatsApp: true,
     isGroup: true,
     longTermMemory: true,
@@ -84,64 +77,28 @@ const CAPS = {
     skills: true,
     historyTranscriptionNote: true,
     voiceReply: true
-  },
-  [PROFILE.DISCORD_THREAD]: {
-    platform: PLATFORM_DISCORD,
-    isDiscord: true,
-    isWhatsApp: false,
-    isGroup: false,
-    longTermMemory: false,
-    workspace: true,
-    // The skill library is a WhatsApp surface: one shared library, and a forum
-    // thread is not where a procedure kept for every chat should be written.
-    skills: false,
-    historyTranscriptionNote: false,
-    voiceReply: false
   }
 };
 
+/**
+ * The profile a context belongs to. The one place that says which contexts
+ * exist: a missing or unknown platform is a programming error and throws.
+ */
 function resolveProfile(ctx) {
-  if (!ctx) return PROFILE.WA_DEDICATED_PRIVATE;
-  if (ctx.platform === PLATFORM_DISCORD) return PROFILE.DISCORD_THREAD;
-  if (ctx.platform === PLATFORM_WA_PERSONAL) return PROFILE.WA_PERSONAL;
-  if (ctx.platform === PLATFORM_WA_DEDICATED && ctx.isGroup) return PROFILE.WA_DEDICATED_GROUP;
-  if (ctx.platform === PLATFORM_WA_DEDICATED) return PROFILE.WA_DEDICATED_PRIVATE;
-  return PROFILE.WA_DEDICATED_PRIVATE;
+  if (ctx?.platform === PLATFORM_WA_PERSONAL) return PROFILE.WA_PERSONAL;
+  if (ctx?.platform === PLATFORM_WA_DEDICATED) {
+    return ctx.isGroup ? PROFILE.WA_DEDICATED_GROUP : PROFILE.WA_DEDICATED_PRIVATE;
+  }
+  throw new TypeError(`Unsupported platform: ${ctx?.platform}.`);
 }
 
 function getCapabilities(ctx) {
-  return CAPS[resolveProfile(ctx)] || CAPS[PROFILE.WA_DEDICATED_PRIVATE];
+  return CAPS[resolveProfile(ctx)];
 }
 
-function toolUnavailableMessage(toolName, profile, opts = {}) {
-  const cap = CAPS[profile] || CAPS[PROFILE.WA_DEDICATED_PRIVATE];
-  const isActiveMember = opts.isActiveMember !== false;
-
-  const allPlatformMemberOnly = [TOOL.SEND_WHATSAPP, TOOL.SEND_EMAIL];
-  if (!isActiveMember && allPlatformMemberOnly.includes(toolName)) {
+function toolUnavailableMessage(toolName, opts = {}) {
+  if (opts.isActiveMember === false && MEMBER_GATED_TOOLS.includes(toolName)) {
     return `"${toolName}" is only available to active members.`;
-  }
-  const whatsAppMemberOnly = [TOOL.READ_MUSIC_STATS, TOOL.READ_SENT_MESSAGES];
-  if (!isActiveMember && whatsAppMemberOnly.includes(toolName)) {
-    return `"${toolName}" is only available to active members on WhatsApp.`;
-  }
-
-  if (toolName === TOOL.MANAGE_PREFERENCES && cap.isDiscord) {
-    return 'Saved preferences (manage_preferences) are not available on Discord. Tell the user to use the dedicated GemiX WhatsApp account for saved preferences.';
-  }
-  if ((toolName === TOOL.SCHEDULE || toolName === TOOL.READ_TASKS || toolName === TOOL.REMOVE_TASKS) && cap.isDiscord) {
-    return `"${toolName}" is not available on Discord. Tell the user to use the dedicated GemiX WhatsApp account for scheduled reminders.`;
-  }
-  const waOnly = [
-    TOOL.GENERATE_MUSIC, TOOL.GENERATE_IMAGE, TOOL.GENERATE_VIDEO,
-    TOOL.TOGGLE_RELEASE,
-    TOOL.READ_MUSIC_STATS, TOOL.READ_SENT_MESSAGES
-  ];
-  if (cap.isDiscord && waOnly.includes(toolName)) {
-    return `"${toolName}" is not available on Discord. Tell the user to use the dedicated GemiX WhatsApp account for that feature.`;
-  }
-  if (toolName === TOOL.FORMAL_PDF && !cap.isDiscord) {
-    return 'Formal PDF requests (generate_formal_request_pdf) are only available on Discord GemiX threads.';
   }
   return `Tool "${toolName}" is not available in the current context.`;
 }
@@ -194,8 +151,8 @@ function buildAudienceLines(profile, opts = {}) {
   const minecraft = has(TOOL.MINECRAFT_SERVER) ? [MINECRAFT_PLAYER_LINE] : [];
 
   if (opts.isActiveMember === false) {
-    // Nothing here names the Discord server, its Statute or the other members:
-    // all of that belongs to active members only.
+    // Nothing here names the other members: the roster belongs to active
+    // members only.
     const lines = [
       'The person writing this is not an active member, so you are the ordinary assistant here: '
       + 'you handle what they ask in this chat, and nothing you do reaches anyone outside it.'
@@ -216,12 +173,8 @@ function buildAudienceLines(profile, opts = {}) {
   }
 
   const lines = [
-    profile === PROFILE.DISCORD_THREAD
-      ? 'Everyone writing in this thread counts as an active member for you, whatever their standing under the '
-        + 'Statute, so you are their custom assistant rather than the ordinary one: you know who the other members '
-        + 'are, and you can act outside this thread.'
-      : 'The person writing is an active server member, so you are their custom assistant rather than the ordinary '
-        + 'one: you know who the other members are, and you can act outside this chat.'
+    'The person writing is an active server member, so you are their custom assistant rather than the ordinary '
+    + 'one: you know who the other members are, and you can act outside this chat.'
   ];
   const granted = MEMBER_GATED_TOOLS.filter(has);
   if (granted.length > 0) {
@@ -230,8 +183,7 @@ function buildAudienceLines(profile, opts = {}) {
       ? ', and why schedule_tasks can leave a reminder on another member\'s phone and not only on the person '
         + 'in front of you.'
       : '.';
-    const outsider = profile === PROFILE.DISCORD_THREAD ? 'On WhatsApp, someone' : 'Someone';
-    lines.push(`${unlocked} ${outsider} who is not an active member gets none of it.`);
+    lines.push(`${unlocked} Someone who is not an active member gets none of it.`);
   }
   return [...lines, ...minecraft];
 }
@@ -265,22 +217,17 @@ function buildAnswerLines(profile, opts = {}) {
     + 'pull you into repeating it. Vary your replies. If the user let a question of yours drop, drop it too.',
     'Do not be fooled. When users echo or escalate a phrase you overused, or bait you with mock questions about it, '
     + 'they are teasing you: recognise it, drop the topic, do not answer it straight. If you spot a past mistake of '
-    + `yours in the history (${pastMistakeExample}), correct course instead of repeating it.`
+    + `yours in the history (${pastMistakeExample}), correct course instead of repeating it.`,
+    'Stickers and meme images are emotional reactions. Reply lightly and acknowledge the tone, '
+    + 'without describing the image or asking what it means.'
   ];
 
-  if (!cap.isDiscord) {
-    lines.push(
-      'Stickers and meme images are emotional reactions. Reply lightly and acknowledge the tone, '
-      + 'without describing the image or asking what it means.'
-    );
-  }
   if (cap.longTermMemory) {
     lines.push('Follow the language, tone and instructions in `<CurrentSettings>` when you reply.');
   }
 
   const sources = ['the chat history', 'this prompt', 'the user\'s message'];
   if (cap.longTermMemory) sources.push('`<CurrentSettings>`');
-  if (cap.isDiscord) sources.push('the statute below');
   sources.push('tool results');
   lines.push(
     `Ground everything you say in what you can actually see: ${sources.join(', ')}. `
@@ -294,9 +241,7 @@ function buildAnswerLines(profile, opts = {}) {
   );
 
   let verifyTools = 'the appropriate available search tool for facts';
-  if (cap.isDiscord) {
-    verifyTools += ', the statute below for its text';
-  } else if (has(TOOL.READ_TASKS)) {
+  if (has(TOOL.READ_TASKS)) {
     verifyTools += ', read_my_tasks for saved reminders';
   }
   lines.push(
@@ -372,13 +317,7 @@ function buildVisibilityLines(profile) {
     'A remote URL by itself is not content you have inspected. Use the appropriate web tool, or download a file '
     + 'into workspace/ and open it with read_file, before making claims about what it contains.'
   ];
-  if (cap.isDiscord) {
-    lines.push(
-      'Voice replies, scheduled reminders, image and music generation, listening stats, saved preferences, release '
-      + `notifications, the sent-message log and the \`${PRIVACY_WIPE_COMMAND}\` data deletion command are not part of `
-      + 'this Discord session: they live on the dedicated GemiX WhatsApp account. Say so if you are asked.'
-    );
-  } else if (cap.isWhatsApp && !cap.voiceReply) {
+  if (cap.isWhatsApp && !cap.voiceReply) {
     lines.push(
       'Voice replies are not available in this personal-account chat: voice messages live on the '
       + 'dedicated GemiX WhatsApp account. Say so if you are asked.'
@@ -390,7 +329,6 @@ function buildVisibilityLines(profile) {
 export {
   PROFILE,
   TOOL,
-  CAPS,
   resolveProfile,
   getCapabilities,
   toolUnavailableMessage,

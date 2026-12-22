@@ -32,13 +32,10 @@ import {
 } from './schemaValidators.js';
 import { validateWorkspaceRuntimeDump } from './workspaceValidators.js';
 
-const { PLATFORM_DISCORD } = constants;
-
 /** Remove program data whose literal contents are not model instructions. */
 function _withoutStaticProgramData(text) {
   return String(text || '')
-    .replace(/<ActiveMembers>[\s\S]*?<\/ActiveMembers>/g, '')
-    .replace(/<Statute>[\s\S]*?<\/Statute>/g, '');
+    .replace(/<ActiveMembers>[\s\S]*?<\/ActiveMembers>/g, '');
 }
 
 // -- Case groupings, all derived from CASES --------------------------------
@@ -47,8 +44,6 @@ const caseIds = Object.keys(CASES).map(Number);
 const _ctx = (id) => CASES[id].ctx;
 const _is = (pred) => caseIds.filter(i => pred(_ctx(i)));
 
-const DISCORD_CASES = _is(c => c.platform === PLATFORM_DISCORD);
-const WHATSAPP_CASES = _is(c => c.platform !== PLATFORM_DISCORD);
 const NON_ACTIVE_CASES = _is(c => c.userIdentity?.isActiveMember === false);
 const NON_ADMIN_ACTIVE_CASES = _is(c => c.userIdentity?.isActiveMember !== false && !c.userIdentity?.isAdmin);
 const VOICE_CASES = caseIds.filter(i => getCapabilities(_ctx(i)).voiceReply);
@@ -106,7 +101,7 @@ function _validateStaticShape(staticPart, prompt, caseId) {
   // skill index spans several lines, so its closing tag opens one too.
   for (const line of staticPart.split('\n')) {
     if (!line.startsWith('<')) continue;
-    if (/^<\/?(ActiveMembers|Statute|Skills)>/.test(line)) continue;
+    if (/^<\/?(ActiveMembers|Skills)>/.test(line)) continue;
     ISSUES.push({ caseId, msg: `static instruction rendered as XML: ${line.slice(0, 48)}` });
     break;
   }
@@ -138,9 +133,6 @@ function _validateNoStaleClaims(staticPart, prompt, caseId) {
   if (/system prompt Format line/i.test(prompt)) {
     ISSUES.push({ caseId, msg: 'invalid cross-reference to "Format line"' });
   }
-  if (/read_server_rules/.test(prompt)) {
-    ISSUES.push({ caseId, msg: 'read_server_rules is not in the tool catalog' });
-  }
   if (prompt.includes('native processing via tunnel')) {
     ISSUES.push({ caseId, msg: 'contains native processing via tunnel' });
   }
@@ -151,13 +143,6 @@ function _validateNoStaleClaims(staticPart, prompt, caseId) {
   // described in prose and each tool result names its own file instead.
   if (/<DeliveryBuffer>/.test(prompt)) {
     ISSUES.push({ caseId, msg: 'DeliveryBuffer is forbidden: tool results name their own files' });
-  }
-  // conversation_title rules live in text.format only.
-  if (/conversation_title/.test(staticPart)) {
-    ISSUES.push({ caseId, msg: 'static must not mention conversation_title (text.format only)' });
-  }
-  if (/First message of this thread/.test(staticPart)) {
-    ISSUES.push({ caseId, msg: 'static must not claim a first-turn-only title rule' });
   }
   if (/Any other file you can only read when it is in this chat/.test(prompt)) {
     ISSUES.push({ caseId, msg: 'visibility must account for files downloaded into the workspace' });
@@ -255,15 +240,9 @@ function _validateStaticDynamicSplit(staticPart, dynamicPart, caseId) {
   if (!dynamicPart.includes('<Caller>')) {
     ISSUES.push({ caseId, msg: 'Runtime missing <Caller>' });
   }
-  const callerSaysAdmin = /<Caller>[^<]*\(GemiX creator and Discord server administrator[^)]*\)/.test(dynamicPart);
+  const callerSaysAdmin = /<Caller>[^<]*\(GemiX creator and administrator[^)]*\)/.test(dynamicPart);
   if (Boolean(ctx?.userIdentity?.isAdmin) !== callerSaysAdmin) {
     ISSUES.push({ caseId, msg: 'Runtime caller administrator label does not match identity' });
-  }
-  // The label reads the same wherever it appears: on its own, or after the
-  // administrator one when a member holds both roles.
-  const callerSaysLegal = /<Caller>[^<]*\([^)]*\blegal advisor\b[^)]*\)/.test(dynamicPart);
-  if (Boolean(ctx?.userIdentity?.isLegal) !== callerSaysLegal) {
-    ISSUES.push({ caseId, msg: 'Runtime caller legal advisor label does not match identity' });
   }
   if (/^(Caller|Participants):/m.test(staticPart)) {
     ISSUES.push({ caseId, msg: 'static must not name the caller or the roster (belongs in Runtime)' });
@@ -271,11 +250,10 @@ function _validateStaticDynamicSplit(staticPart, dynamicPart, caseId) {
 }
 
 function _validateWorkspaceBlock(dynamicPart, id, caseId) {
-  if (!WHATSAPP_CASES.includes(id)) return;
   const snapshot = _ctx(id).userWorkspace;
   const state = snapshot?.state || (snapshot ? 'ready' : 'unknown');
   if (!dynamicPart.includes(`<Workspace state="${state}"`)) {
-    ISSUES.push({ caseId, msg: 'WhatsApp case missing Workspace block in Runtime' });
+    ISSUES.push({ caseId, msg: 'missing Workspace block in Runtime' });
     return;
   }
   if (state !== 'ready') return;
@@ -300,49 +278,6 @@ function _validateWorkspaceBlock(dynamicPart, id, caseId) {
   }
 }
 
-function _validateDiscordSplit(staticPart, dynamicPart, id, caseId) {
-  if (!DISCORD_CASES.includes(id)) return;
-  if (/<Workspace[ >]/.test(staticPart)) {
-    ISSUES.push({ caseId, msg: 'Discord static must not carry a Workspace block' });
-  }
-  // Statute is static (process-stable); thread title / emojis / events are
-  // Runtime-only. conversation_title is in text.format on every turn, and its
-  // rules live there — Runtime only carries the title to compare against.
-  if (/Thread title:/.test(staticPart)) {
-    ISSUES.push({ caseId, msg: 'static must not include Thread title (belongs in Runtime)' });
-  }
-  if (/(?:^|\n)\s*Emojis:/.test(staticPart)) {
-    ISSUES.push({ caseId, msg: 'static must not include Emojis (belongs in Runtime)' });
-  }
-  if (/(?:^|\n)\s*Events:/.test(staticPart)) {
-    ISSUES.push({ caseId, msg: 'static must not include Events (belongs in Runtime)' });
-  }
-  if (/<Statute>/.test(dynamicPart)) {
-    ISSUES.push({ caseId, msg: 'statute must be static (not the Runtime block)' });
-  }
-  if (!/^## Server statute$/m.test(staticPart) || !/<Statute>[\s\S]*<\/Statute>/.test(staticPart)) {
-    ISSUES.push({ caseId, msg: 'Discord case missing the "## Server statute" section' });
-  }
-  if (!/Thread title:/.test(dynamicPart)) {
-    ISSUES.push({ caseId, msg: 'Discord Runtime missing Thread title line' });
-  }
-  // Field rules live in text.format only — never restate them in Runtime.
-  if (/conversation_title/.test(dynamicPart)) {
-    ISSUES.push({ caseId, msg: 'Discord Runtime must not restate conversation_title (schema only)' });
-  }
-  if (/cannot change the conversation title/i.test(dynamicPart)) {
-    ISSUES.push({ caseId, msg: 'Discord Runtime must not say the title cannot be changed' });
-  }
-  // Guild live fields appear only when the case supplies them.
-  const ctx = _ctx(id);
-  if (Boolean(ctx.availableEmojis) !== /Emojis:/.test(dynamicPart)) {
-    ISSUES.push({ caseId, msg: `Emojis line in Runtime does not match the case (present: ${Boolean(ctx.availableEmojis)})` });
-  }
-  if (Boolean(ctx.serverEvents) !== /Events:/.test(dynamicPart)) {
-    ISSUES.push({ caseId, msg: `Events line in Runtime does not match the case (present: ${Boolean(ctx.serverEvents)})` });
-  }
-}
-
 /** "Who you are talking to": exactly one branch, matching the caller. */
 function _validateAudience(staticPart, id, caseId) {
   const audience = _promptSection(staticPart, 'Who you are talking to');
@@ -351,13 +286,12 @@ function _validateAudience(staticPart, id, caseId) {
     return;
   }
   const isNonActive = NON_ACTIVE_CASES.includes(id);
-  const isDiscordCase = DISCORD_CASES.includes(id);
   // Read the branch off the section's opening line, which is where
   // buildAudienceLines states it. Scanning the whole section would also hit
   // the active branch's closing "Someone who is not an active member gets
   // none of it", and pinning an exact sentence breaks on any rewording.
   const branchLine = audience.trim().split('\n')[0] || '';
-  const saysActive = /\b(is|counts as) an active\b/.test(branchLine);
+  const saysActive = /\bis an active\b/.test(branchLine);
   const saysNotActive = /\bis not an active\b/.test(branchLine);
   if (saysActive === saysNotActive) {
     ISSUES.push({ caseId, msg: 'audience section must state exactly one membership branch' });
@@ -384,10 +318,6 @@ function _validateAudience(staticPart, id, caseId) {
     if (/<ActiveMembers>/.test(audience)) {
       ISSUES.push({ caseId, msg: 'non-active caller must not get the ActiveMembers roster' });
     }
-    // The Discord server, its Statute and its people are for active members.
-    if (/Discord|Statut|Monarca/.test(staticPart)) {
-      ISSUES.push({ caseId, msg: 'non-active caller must not hear about the Discord server or its Statute' });
-    }
   } else {
     if (!/<ActiveMembers>[^\n]*<\/ActiveMembers>/.test(audience)) {
       ISSUES.push({ caseId, msg: 'active member missing the ActiveMembers roster' });
@@ -397,26 +327,12 @@ function _validateAudience(staticPart, id, caseId) {
     if (NON_ADMIN_ACTIVE_CASES.includes(id) === hasIdentifiers) {
       ISSUES.push({ caseId, msg: 'roster detail does not match admin status (identifiers are admin-only)' });
     }
-    // Only claim reach the live schema actually grants.
-    const claimed = ['send_whatsapp_message', 'send_email', 'read_music_stats', 'read_sent_messages']
-      .filter(t => audience.includes(t));
-    const expectedReach = isDiscordCase
-      ? ['send_whatsapp_message', 'send_email']
-      : ['send_whatsapp_message', 'send_email', 'read_music_stats', 'read_sent_messages'];
-    if (claimed.join(',') !== expectedReach.join(',')) {
-      ISSUES.push({ caseId, msg: `audience claims the wrong member tools: ${claimed.join(',') || 'none'}` });
+    // The membership is stated through the tools it grants, all of them.
+    const reach = ['send_whatsapp_message', 'send_email', 'read_music_stats', 'read_sent_messages'];
+    const missing = reach.filter(t => !audience.includes(t));
+    if (missing.length > 0) {
+      ISSUES.push({ caseId, msg: `audience does not name the member tools: ${missing.join(',')}` });
     }
-    if (isDiscordCase && /schedule_tasks/.test(audience)) {
-      ISSUES.push({ caseId, msg: 'schedule_tasks does not exist on Discord' });
-    }
-  }
-  // read_server_rules is gone: WhatsApp redirects statute questions to Discord.
-  const redirects = /gemix thread on Discord/.test(audience);
-  if (!isDiscordCase && !isNonActive && !redirects) {
-    ISSUES.push({ caseId, msg: 'WhatsApp active member missing the statute redirect to Discord' });
-  }
-  if (isDiscordCase && redirects) {
-    ISSUES.push({ caseId, msg: 'Discord must not redirect statute questions to itself' });
   }
 }
 
@@ -447,28 +363,16 @@ function _validateThisChat(staticPart, id, caseId) {
   } else if (/privacy notice|never bring that up yourself/.test(chat)) {
     ISSUES.push({ caseId, msg: 'privacy notice must appear only in dedicated WhatsApp DMs' });
   }
-  if (!WHATSAPP_CASES.includes(id)) {
-    if (!chat.includes('Platform: Discord.')) {
-      ISSUES.push({ caseId, msg: 'Discord This chat section must name the platform explicitly' });
-    }
-    if (/system appends/.test(chat)) {
-      ISSUES.push({ caseId, msg: 'Discord appends no footer or source list' });
-    }
-    if (chat.includes(PRIVACY_WIPE_COMMAND)) {
-      ISSUES.push({ caseId, msg: `Discord must not mention ${PRIVACY_WIPE_COMMAND} (WhatsApp-only)` });
-    }
-    return;
-  }
   if (!chat.includes('Platform: WhatsApp.')) {
-    ISSUES.push({ caseId, msg: 'WhatsApp This chat section must name the platform explicitly' });
+    ISSUES.push({ caseId, msg: 'This chat section must name the platform explicitly' });
   }
   for (const token of ['*bold*', '```', '"- " bullets', '"1. " numbered lists']) {
     if (!chat.includes(token)) {
-      ISSUES.push({ caseId, msg: `WhatsApp format line missing ${token}` });
+      ISSUES.push({ caseId, msg: `format line missing ${token}` });
     }
   }
   if (!/program appends its own research badge/.test(chat)) {
-    ISSUES.push({ caseId, msg: 'WhatsApp case missing the program-owned badge line' });
+    ISSUES.push({ caseId, msg: 'This chat section missing the program-owned badge line' });
   }
   // Only the personal account signs replies with the model, to tell them apart
   // from the owner's own messages.
@@ -481,12 +385,12 @@ function _validateThisChat(staticPart, id, caseId) {
   const hasMentionRule = /@<phone digits>/.test(chat);
   const hasNoTagRule = /mentions only work in groups/.test(chat);
   if (wantsMentions ? !hasMentionRule : !hasNoTagRule) {
-    ISSUES.push({ caseId, msg: `WhatsApp case missing its tagging rule (group: ${wantsMentions})` });
+    ISSUES.push({ caseId, msg: `This chat section missing its tagging rule (group: ${wantsMentions})` });
   }
-  // The wipe command exists only on WhatsApp, and the model must be told
-  // both that it never reaches it and what a readable attempt means.
+  // The model must be told both that the wipe command never reaches it and
+  // what a readable attempt means.
   if (!chat.includes(PRIVACY_WIPE_COMMAND)) {
-    ISSUES.push({ caseId, msg: `WhatsApp case missing the ${PRIVACY_WIPE_COMMAND} privacy command line` });
+    ISSUES.push({ caseId, msg: `This chat section missing the ${PRIVACY_WIPE_COMMAND} privacy command line` });
   } else if (!/never reaches you/.test(chat) || !/failed because/.test(chat)) {
     ISSUES.push({ caseId, msg: 'privacy command line must say it never reaches the model and what a readable attempt means' });
   }
@@ -512,9 +416,6 @@ function _validateWorkspaceGuidance(staticPart, caseId) {
  * The skill library, as the prompt advertises it. Only the frontmatter belongs
  * here — the procedure is in the SKILL.md the model opens — so the section is
  * checked against the live library rather than against fixed text.
- *
- * The library is a WhatsApp surface, so a Discord prompt must carry neither the
- * section nor any mention of the root behind it.
  */
 function _validateSkills(staticPart, id, caseId) {
   const skills = _promptSection(staticPart, 'Skills');
@@ -529,13 +430,6 @@ function _validateSkills(staticPart, id, caseId) {
     if (new RegExp(`\\b${escapedName}\\b`, 'i').test(outsideSkills)) {
       ISSUES.push({ caseId, msg: `skill "${skill.name}" is referenced outside the Skills section` });
     }
-  }
-  if (DISCORD_CASES.includes(id)) {
-    if (skills) ISSUES.push({ caseId, msg: 'Discord must not carry a Skills section' });
-    if (/skills\//.test(staticPart)) {
-      ISSUES.push({ caseId, msg: 'Discord prompt names the `skills/` root, which does not exist there' });
-    }
-    return;
   }
   if (!skills) {
     if (installed.length > 0) {
@@ -600,12 +494,12 @@ function _validateQuotaLine(dynamicPart, id, caseId) {
   const expected = !ctx.userIdentity?.isAdmin && labels.length > 0;
   if (!expected) {
     if (hasQuotaLine) {
-      ISSUES.push({ caseId, msg: 'media quota line must not appear (admin or non-media platform)' });
+      ISSUES.push({ caseId, msg: 'media quota line must not appear (admin, or no generation tool)' });
     }
     return;
   }
   if (!hasQuotaLine) {
-    ISSUES.push({ caseId, msg: 'missing media quota line in Runtime (non-admin on a media platform)' });
+    ISSUES.push({ caseId, msg: 'missing media quota line in Runtime (non-admin with generation tools)' });
   } else {
     // Only the counts, without the sentence that follows them: the period
     // groups are split on ';' and the prose carries no reset boundary.
@@ -632,15 +526,11 @@ function _validateQuotaLine(dynamicPart, id, caseId) {
   }
 }
 
-/** Per-chat preferences block: WhatsApp only, in Runtime, with default/custom markers. */
+/** Per-chat preferences block: in Runtime, with default/custom markers. */
 function _validateSettingsBlocks(dynamicPart, prompt, id, caseId) {
   const settingsBlock = dynamicPart.match(/<CurrentSettings[\s\S]*?<\/CurrentSettings>/);
-  if (!WHATSAPP_CASES.includes(id)) {
-    if (settingsBlock) {
-      ISSUES.push({ caseId, msg: 'CurrentSettings must not appear on this platform' });
-    }
-  } else if (!settingsBlock) {
-    ISSUES.push({ caseId, msg: 'WhatsApp case missing CurrentSettings block in Runtime' });
+  if (!settingsBlock) {
+    ISSUES.push({ caseId, msg: 'missing CurrentSettings block in Runtime' });
   } else {
     const allowVoice = VOICE_CASES.includes(id);
     const fields = ['Language:', 'Memory:', 'Last update:'];
@@ -694,6 +584,24 @@ function _validateSettingsBlocks(dynamicPart, prompt, id, caseId) {
   }
 }
 
+/** What no prompt and no schema of any case may name, whoever the caller is. */
+const FORBIDDEN_TERMS = [
+  'discord',
+  'statut',
+  'monarca',
+  'read_server_rules',
+  'generate_formal_request_pdf',
+  'conversation_title'
+];
+
+/** The one corpus-wide wording rule: the whole dump, prompt and schemas alike. */
+function validateForbiddenTerms(dump, caseId) {
+  const text = dump.toLowerCase();
+  for (const term of FORBIDDEN_TERMS) {
+    if (text.includes(term)) ISSUES.push({ caseId, msg: `dump names "${term}", which no prompt or schema may name` });
+  }
+}
+
 /**
  * @param {string} staticPart - the role:system prefix at input[0]
  * @param {string} dynamicPart - the per-turn Runtime block
@@ -718,7 +626,6 @@ function validatePrompt(staticPart, dynamicPart, caseId) {
   _validateSendingFiles(staticPart, caseId);
   _validateStaticDynamicSplit(staticPart, dynamicPart, caseId);
   _validateWorkspaceBlock(dynamicPart, id, caseId);
-  _validateDiscordSplit(staticPart, dynamicPart, id, caseId);
   _validateAudience(staticPart, id, caseId);
   _validateVisibility(staticPart, caseId);
   _validateThisChat(staticPart, id, caseId);
@@ -731,6 +638,7 @@ function validatePrompt(staticPart, dynamicPart, caseId) {
 
 export {
   ISSUES,
+  validateForbiddenTerms,
   validatePrompt,
   validateResponseFormat,
   validateToolDumpLeaks,

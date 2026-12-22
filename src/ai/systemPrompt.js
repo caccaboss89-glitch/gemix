@@ -3,15 +3,14 @@
 // Live path (handler): byte-stable buildStaticInstructions as the only input[]
 // role:system (first item), written as prose under "## " headings. XML is
 // reserved for data the program feeds in — <Runtime> and everything nested in
-// it, <ActiveMembers>, <Statute> — so a tag in the prompt always means "this is
+// it, <ActiveMembers>, <Skills> — so a tag in the prompt always means "this is
 // program state", never "this is an instruction".
 //
 // buildDynamicRuntimeContext is a role:user item built once per turn and placed
 // right after the current user message (never a second system message, which
 // some Responses-compatible endpoints fold into the leading prefix). Time,
 // workspace, quotas, settings, caller and turn-varying platform fields live
-// there. The Discord statute is conversation-stable, so it stays in the static
-// prefix. Files a tool produces are not listed here: each tool result names the
+// there. Files a tool produces are not listed here: each tool result names the
 // path it wrote, which is what the model reads for the rest of the turn.
 
 import pkg from '../../package.json' with { type: 'json' };
@@ -83,7 +82,6 @@ function resolvePromptTools(ctx) {
   return getToolsForUser({
     isActiveMember: Boolean(ctx.userIdentity?.isActiveMember),
     isAdmin: Boolean(ctx.userIdentity?.isAdmin),
-    isLegal: Boolean(ctx.userIdentity?.isLegal),
     isMinecraftPlayer: Boolean(ctx.userIdentity?.isMinecraftPlayer),
     platform: ctx.platform,
     isGroup: ctx.isGroup
@@ -129,15 +127,14 @@ function buildStaticInstructions(ctx, tools = resolvePromptTools(ctx), opts = {}
   const cap = getCapabilities(ctx);
   const toolNames = toolNamesToSet(tools);
   const activeMembers = Array.isArray(opts.activeMembers) ? opts.activeMembers : ACTIVE_MEMBERS;
-  // Discord Thread title / conversation_title guidance live only in Runtime.
   const promptOpts = { isActiveMember, isGroup: Boolean(ctx.isGroup), toolNames };
 
   const provider = resolveProviderProfile();
-  const sections = [_buildOpening(cap, provider)];
+  const sections = [_buildOpening(provider)];
 
   sections.push(_section('Provider integration', buildProviderGuidance(provider, toolNames)));
 
-  sections.push(_section('This chat', _buildChatLines(ctx, cap, profile)));
+  sections.push(_section('This chat', _buildChatLines(ctx, profile)));
   sections.push(_section(
     'Who you are talking to',
     _buildAudienceLines(cap, profile, promptOpts, isAdmin, activeMembers)
@@ -157,15 +154,6 @@ function buildStaticInstructions(ctx, tools = resolvePromptTools(ctx), opts = {}
   const sendingFiles = buildSendingFilesLines();
   if (sendingFiles.length > 0) sections.push(_section('Sending files', sendingFiles));
 
-  // Statute is process-cached and conversation-stable (~24KB) — keep it in the
-  // static prefix so multi-round tool loops do not re-send it alongside Time.
-  if (cap.isDiscord && ctx.rulesContext) {
-    sections.push(_section('Server statute', [
-      'The Statuto Albertino as it stands right now:',
-      `<Statute>${escapeXml(ctx.rulesContext)}</Statute>`
-    ]));
-  }
-
   return sections.join('\n\n');
 }
 
@@ -175,10 +163,9 @@ function buildStaticInstructions(ctx, tools = resolvePromptTools(ctx), opts = {}
  * The brand comes from the provider profile, not from one provider's model
  * setting: the model is told what it actually is on this deployment.
  */
-function _buildOpening(cap, profile) {
-  const division = cap.isDiscord ? ' (Legal Division)' : '';
+function _buildOpening(profile) {
   return (
-    `You are ${profile.displayName} inside GemiX ${pkg.version}${division}. `
+    `You are ${profile.displayName} inside GemiX ${pkg.version}. `
     + 'You have a sense of irony, and you catch things even when they are only implied.\n'
     + 'Your main goal is to answer the request inside the `<user_query>` tag, using every means and tool '
     + 'available to you to make that answer as good as it can be.'
@@ -186,17 +173,7 @@ function _buildOpening(cap, profile) {
 }
 
 /** Where this conversation happens: engagement rule, who is in it, formatting. */
-function _buildChatLines(ctx, cap, profile) {
-  if (cap.isDiscord) {
-    return [
-      'Platform: Discord. A forum thread in the "gemix" channel: you answer every message in it, no mention needed, '
-      + 'but the post that opens the thread is only its description and never reaches you. You are here to help with '
-      + 'the Statute (Statuto Albertino) '
-      + 'and to produce Art. 6 formal PDF requests.',
-      'Markdown renders here, tables aside.'
-    ];
-  }
-
+function _buildChatLines(ctx, profile) {
   const lines = [];
   if (profile === PROFILE.WA_PERSONAL) {
     const otherName = ctx.personalOtherUserName
@@ -269,8 +246,7 @@ function _buildChatLines(ctx, cap, profile) {
  */
 function _buildAudienceLines(cap, profile, promptOpts, isAdmin, activeMembers) {
   // Active callers find the admin in the roster. Anyone else learns only who
-  // created GemiX: the roster, the Discord server and its Statute stay with
-  // the active members.
+  // created GemiX: the roster stays with the active members.
   const admin = activeMembers.find(isAdminMember);
   const lines = buildAudienceLines(profile, { ...promptOpts, adminName: admin ? escapeXml(admin.name) : null });
   if (!promptOpts.isActiveMember) return lines;
@@ -295,20 +271,17 @@ function _buildAudienceLines(cap, profile, promptOpts, isAdmin, activeMembers) {
     }).join('; ');
     lines.push(`<ActiveMembers>${roster}</ActiveMembers>`);
     lines.push(
-      cap.isDiscord
+      promptOpts.isGroup
         ? 'Address them by name, phone number or email from that list. send_whatsapp_message and send_email only '
-          + 'reach destinations outside this thread.'
-        : (promptOpts.isGroup
-          ? 'Address them by name, phone number or email from that list. send_whatsapp_message and send_email only '
-            + 'reach destinations outside this chat; for a reminder to everyone in this group, set '
-            + 'schedule_tasks.whatsapp.toGroup=true and omit recipient. For a private reminder, set toPrivate=true '
-            + 'and add recipient only when it is for someone else.'
-          : 'Address them by name, phone number or email from that list. send_whatsapp_message and send_email only '
-            + 'reach destinations outside this chat; schedule_tasks with no destination '
-            + (profile === PROFILE.WA_PERSONAL
-              ? 'reaches the caller in their private chat with the dedicated GemiX account, '
-              : 'means the current chat, ')
-            + 'and takes a recipient when the reminder is for someone else.')
+          + 'reach destinations outside this chat; for a reminder to everyone in this group, set '
+          + 'schedule_tasks.whatsapp.toGroup=true and omit recipient. For a private reminder, set toPrivate=true '
+          + 'and add recipient only when it is for someone else.'
+        : 'Address them by name, phone number or email from that list. send_whatsapp_message and send_email only '
+          + 'reach destinations outside this chat; schedule_tasks with no destination '
+          + (profile === PROFILE.WA_PERSONAL
+            ? 'reaches the caller in their private chat with the dedicated GemiX account, '
+            : 'means the current chat, ')
+          + 'and takes a recipient when the reminder is for someone else.'
     );
   } else {
     const roster = activeMembers.map(m => {
@@ -333,16 +306,6 @@ function _buildAudienceLines(cap, profile, promptOpts, isAdmin, activeMembers) {
       + 'in the current request takes precedence.'
     );
   }
-
-  if (!cap.isDiscord) {
-    // read_server_rules is gone and generate_formal_request_pdf is Discord-only:
-    // neither the statute nor the PDF is reachable from here.
-    lines.push(
-      'Questions about the Statute (Statuto Albertino, the name of the rules for their Discord server) or '
-      + 'Monarca/King, and formal requests, belong to the gemix thread on Discord: you have neither the rules '
-      + 'nor the tool here, so do not attempt an answer — tell the user to open that thread.'
-    );
-  }
   return lines;
 }
 
@@ -356,7 +319,6 @@ function buildDynamicRuntimeContext(ctx) {
   const now = getRomeTime();
   const isActiveMember = Boolean(ctx.userIdentity?.isActiveMember);
   const isAdmin = Boolean(ctx.userIdentity?.isAdmin);
-  const profile = resolveProfile(ctx);
   const cap = getCapabilities(ctx);
   const promptOpts = { isActiveMember, isAdmin };
   const toolNames = toolNamesToSet(resolvePromptTools(ctx));
@@ -366,15 +328,7 @@ function buildDynamicRuntimeContext(ctx) {
   blocks.push(`Time (Europe/Rome): ${now}.`);
   blocks.push(`<Caller>${_callerLineInner(ctx, promptOpts)}</Caller>`);
 
-  if (profile === PROFILE.DISCORD_THREAD) {
-    // Varying name → Runtime only (never static). Always surface when known:
-    // conversation_title in text.format is compared against it every turn.
-    if (ctx.threadName) {
-      blocks.push(`Thread title: ${escapeXml(ctx.threadName)}`);
-    }
-    if (ctx.availableEmojis) blocks.push(`Emojis: ${escapeXml(ctx.availableEmojis)}`);
-    if (ctx.serverEvents) blocks.push(`Events: ${escapeXml(ctx.serverEvents)}`);
-  } else if (ctx.isGroup) {
+  if (ctx.isGroup) {
     const roster = Array.isArray(ctx.groupParticipants) ? ctx.groupParticipants : [];
     if (roster.length > 0) {
       blocks.push(`Participants: ${formatParticipantsForPrompt(roster, escapeXml)}`);

@@ -385,7 +385,7 @@ test('a shutdown is refused while a start is under way', async () => {
   assert.equal((await starting).pc.server, 'running');
 });
 
-test('the Minecraft tools reach only listed players on WhatsApp, wait to be loaded, and only the admin powers the PC', (t) => {
+test('the Minecraft tools reach only listed players, wait to be loaded, and only the admin powers the PC', (t) => {
   const saved = {
     MINECRAFT_ENABLED: envConfig.MINECRAFT_ENABLED,
     MINECRAFT_PC_HOST: envConfig.MINECRAFT_PC_HOST,
@@ -411,9 +411,7 @@ test('the Minecraft tools reach only listed players on WhatsApp, wait to be load
   assert.ok(toolNames(admin).includes('pc_power'));
   assert.ok(!toolNames(admin).includes('minecraft_server'));
   assert.ok(toolNames({ ...admin, isMinecraftPlayer: true }).includes('minecraft_server'));
-  assert.ok(!toolNames({ ...admin, platform: constants.PLATFORM_DISCORD }).includes('pc_power'));
   assert.ok(!toolNames({ ...player, isMinecraftPlayer: false }).includes('minecraft_server'));
-  assert.ok(!toolNames({ ...player, platform: constants.PLATFORM_DISCORD, isActiveMember: true }).includes('minecraft_server'));
 
   envConfig.MINECRAFT_ENABLED = false;
   assert.ok(!toolNames(player).includes('minecraft_server'));

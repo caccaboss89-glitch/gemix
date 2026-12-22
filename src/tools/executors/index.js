@@ -4,7 +4,6 @@
 // public dispatcher owns parsing, schema validation and the common envelope.
 
 import { DELIVERY_TOOL_EXECUTORS } from './delivery.js';
-import { DOCUMENT_TOOL_EXECUTORS } from './document.js';
 import { LOADING_TOOL_EXECUTORS } from './loading.js';
 import { MEDIA_TOOL_EXECUTORS } from './media.js';
 import { MINECRAFT_TOOL_EXECUTORS } from './minecraft.js';
@@ -31,7 +30,6 @@ const TOOL_EXECUTORS = _mergeExecutorMaps([
   WORKSPACE_TOOL_EXECUTORS,
   TASK_TOOL_EXECUTORS,
   DELIVERY_TOOL_EXECUTORS,
-  DOCUMENT_TOOL_EXECUTORS,
   PREFERENCE_TOOL_EXECUTORS,
   SYSTEM_TOOL_EXECUTORS,
   LOADING_TOOL_EXECUTORS,

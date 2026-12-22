@@ -28,7 +28,6 @@ import { wrapUserQuery } from '../../src/utils/systemTags.js';
 import { defaultSettings } from '../../src/utils/settingsStore.js';
 
 const {
-  PLATFORM_DISCORD,
   PLATFORM_WA_DEDICATED,
   SHELL_TIMEOUT_DEFAULT_MS,
   SHELL_TIMEOUT_MAX_MS,
@@ -287,19 +286,13 @@ function renderCase(id) {
     ...userCtx,
     isActiveMember: Boolean(identity.isActiveMember),
     isAdmin: Boolean(identity.isAdmin),
-    isLegal: Boolean(identity.isLegal),
     isMinecraftPlayer: Boolean(identity.isMinecraftPlayer)
   });
-  const isDiscord = ctx.platform === PLATFORM_DISCORD;
-  const responseFormat = buildGemixResponseFormat({
-    includeTitle: isDiscord,
-    allowVoice: Boolean(getCapabilities(ctx).voiceReply)
-  });
+  const responseFormat = buildGemixResponseFormat({ allowVoice: Boolean(getCapabilities(ctx).voiceReply) });
 
   const claude = resolveProviderProfile().runtime === RUNTIME.CLAUDE_AGENT;
   const dump = [
     `=== CASE ${id} ${spec.label} ===`,
-    `(delivery: discordTitleField=${isDiscord})`,
     '',
     claude ? renderClaudeInputLayout() : renderInputLayout(),
     '',

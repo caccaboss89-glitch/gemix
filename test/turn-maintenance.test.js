@@ -19,11 +19,12 @@ test('extractLeadingCommand returns only the first body token', () => {
   assert.equal(extractLeadingCommand([{ type: 'input_text', text: '/UPDATES now' }]), '/updates');
 });
 
-test('maintenance subscription is persisted before it is confirmed or mirrored', async () => {
+test('maintenance subscription is persisted before it is confirmed', async () => {
   const order = [];
   const response = await handleMaintenanceAdmission({
-    platform: constants.PLATFORM_DISCORD,
-    chatId: 'discord-thread',
+    platform: constants.PLATFORM_WA_DEDICATED,
+    chatId: '393331234567@c.us',
+    waJid: '393331234567@c.us',
     content: '/updates please',
     isGroup: false
   }, identity, {
@@ -33,22 +34,19 @@ test('maintenance subscription is persisted before it is confirmed or mirrored',
       await Promise.resolve();
       order.push('persisted');
       return { success: true, alreadyEnabled: false };
-    },
-    async sendWhatsAppDirect() {
-      order.push('mirrored');
     }
   });
 
   order.push('returned');
-  assert.deepEqual(order, ['persisted', 'mirrored', 'returned']);
+  assert.deepEqual(order, ['persisted', 'returned']);
   assert.match(response.text, /aggiornamento/i);
 });
 
-test('maintenance subscription failure is reported and never mirrored', async () => {
-  let mirrors = 0;
+test('maintenance subscription failure is reported', async () => {
   const response = await handleMaintenanceAdmission({
-    platform: constants.PLATFORM_DISCORD,
-    chatId: 'discord-thread',
+    platform: constants.PLATFORM_WA_DEDICATED,
+    chatId: '393331234567@c.us',
+    waJid: '393331234567@c.us',
     content: '/updates',
     isGroup: false
   }, identity, {
@@ -56,12 +54,8 @@ test('maintenance subscription failure is reported and never mirrored', async ()
     adminOnly: true,
     async enableReleaseNotify() {
       return { success: false, error: 'disk unavailable' };
-    },
-    async sendWhatsAppDirect() {
-      mirrors++;
     }
   });
 
-  assert.equal(mirrors, 0);
   assert.match(response.text, /non sono riuscito/i);
 });

@@ -1,8 +1,7 @@
 // test/tool-catalog.test.js
 //
-// Platform composition is kept separate from the domain catalogs. Discord has
-// the foundational workspace now, while WhatsApp-only product surfaces remain
-// absent there.
+// Which tools a conversation holds, which of them wait to be loaded, and the
+// executor behind each one, over every platform and caller the bot serves.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -12,6 +11,7 @@ import envConfig from '../src/config/env.js';
 import {
   PROFILE,
   TOOL,
+  resolveProfile,
   toolUnavailableMessage
 } from '../src/config/platformCapabilities.js';
 import { _resetActiveProfileForTests } from '../src/ai/providers/providerProfile.js';
@@ -24,51 +24,43 @@ function names(tools) {
   return tools.map(tool => tool.function?.name || tool.type).filter(Boolean);
 }
 
-test('Discord exposes the full agentic workspace without inheriting WhatsApp-only tools', () => {
-  const offered = names(getToolsForUser({
-    isActiveMember: true,
-    isAdmin: false,
-    platform: constants.PLATFORM_DISCORD,
-    isGroup: true
-  }));
-
-  for (const required of [
-    'search_web',
-    'read_page',
-    'search_image',
-    'list_files',
-    'search_files',
-    'read_file',
-    'write_file',
-    'edit_file',
-    'shell',
-    'generate_formal_request_pdf',
-    'send_email',
-    'send_whatsapp_message',
-    'bug_report'
+test('an active member holds the workspace, delivery and personal tools on either account', () => {
+  for (const [platform, isGroup] of [
+    [constants.PLATFORM_WA_DEDICATED, true],
+    [constants.PLATFORM_WA_DEDICATED, false],
+    [constants.PLATFORM_WA_PERSONAL, false]
   ]) {
-    assert.ok(offered.includes(required), `${required} should be available on Discord`);
-  }
+    const offered = names(getToolsForUser({ isActiveMember: true, isAdmin: false, platform, isGroup }));
 
-  for (const excluded of [
-    'generate_image',
-    'generate_video',
-    'generate_music',
-    'schedule_tasks',
-    'read_my_tasks',
-    'remove_my_tasks',
-    'manage_preferences',
-    'toggle_release_notify',
-    'read_music_stats',
-    'read_sent_messages'
-  ]) {
-    assert.equal(offered.includes(excluded), false, `${excluded} should stay off Discord`);
+    for (const required of [
+      'search_web',
+      'read_page',
+      'search_image',
+      'generate_music',
+      'list_files',
+      'search_files',
+      'read_file',
+      'write_file',
+      'edit_file',
+      'shell',
+      'send_email',
+      'send_whatsapp_message',
+      'schedule_tasks',
+      'read_my_tasks',
+      'remove_my_tasks',
+      'manage_preferences',
+      'toggle_release_notify',
+      'read_music_stats',
+      'read_sent_messages',
+      'bug_report'
+    ]) {
+      assert.ok(offered.includes(required), `${required} should be available on ${platform} (group: ${isGroup})`);
+    }
   }
 });
 
 test('catalog composition never emits duplicate tool identifiers', () => {
   for (const platform of [
-    constants.PLATFORM_DISCORD,
     constants.PLATFORM_WA_DEDICATED,
     constants.PLATFORM_WA_PERSONAL
   ]) {
@@ -82,9 +74,20 @@ test('catalog composition never emits duplicate tool identifiers', () => {
   }
 });
 
-test('tool composition fails closed without an explicit supported platform', () => {
-  assert.throws(() => getToolsForUser(), /explicit supported platform/);
-  assert.throws(() => getToolsForUser({ platform: 'unknown' }), /explicit supported platform/);
+test('a context without a supported platform throws before any tool is built', () => {
+  for (const ctx of [undefined, null, {}, { isGroup: true }, { platform: 'unknown' }]) {
+    assert.throws(() => resolveProfile(ctx), TypeError);
+    assert.throws(() => getToolsForUser(ctx), /Unsupported platform/);
+  }
+  assert.throws(() => getToolsForUser({
+    platform: 'unknown',
+    get isActiveMember() { return assert.fail('the caller was read before the platform was checked'); }
+  }), TypeError);
+
+  const { PLATFORM_WA_DEDICATED, PLATFORM_WA_PERSONAL } = constants;
+  assert.equal(resolveProfile({ platform: PLATFORM_WA_PERSONAL }), PROFILE.WA_PERSONAL);
+  assert.equal(resolveProfile({ platform: PLATFORM_WA_DEDICATED }), PROFILE.WA_DEDICATED_PRIVATE);
+  assert.equal(resolveProfile({ platform: PLATFORM_WA_DEDICATED, isGroup: true }), PROFILE.WA_DEDICATED_GROUP);
 });
 
 test('every function offered by the complete context matrix has exactly one executor', () => {
@@ -106,7 +109,6 @@ test('every function offered by the complete context matrix has exactly one exec
   try {
     const offered = new Set();
     for (const platform of [
-      constants.PLATFORM_DISCORD,
       constants.PLATFORM_WA_DEDICATED,
       constants.PLATFORM_WA_PERSONAL
     ]) {
@@ -125,7 +127,7 @@ test('every function offered by the complete context matrix has exactly one exec
 
     const actual = [...offered].sort();
     const registered = Object.keys(TOOL_EXECUTORS).sort();
-    const declared = Object.values(TOOL).filter(name => name !== TOOL.X_SEARCH).sort();
+    const declared = Object.values(TOOL).sort();
     assert.deepEqual(registered, actual, 'executor registry drifted from live offered schemas');
     assert.deepEqual(declared, actual, 'capability constants drifted from live offered schemas');
   } finally {
@@ -178,7 +180,7 @@ test('the Claude runtime defers the same tools without a load_tools of its own',
     const offered = names(getToolsForUser({
       isActiveMember: true,
       isAdmin: true,
-      platform: constants.PLATFORM_DISCORD,
+      platform: constants.PLATFORM_WA_DEDICATED,
       isGroup: false
     }));
     assert.equal(offered.includes(TOOL.LOAD_TOOLS), false);
@@ -194,14 +196,20 @@ test('load_tools adds each requested tool to the turn once', () => {
   assert.deepEqual([...userCtx.loadedTools], ['shell', 'write_file']);
 });
 
-test('membership refusals describe the platform boundary accurately', () => {
+test('a refusal names the missing privilege only for the tools reserved to active members', () => {
+  for (const name of [TOOL.SEND_WHATSAPP, TOOL.SEND_EMAIL, TOOL.READ_MUSIC_STATS, TOOL.READ_SENT_MESSAGES]) {
+    assert.equal(
+      toolUnavailableMessage(name, { isActiveMember: false }),
+      `"${name}" is only available to active members.`
+    );
+    assert.equal(
+      toolUnavailableMessage(name, { isActiveMember: true }),
+      `Tool "${name}" is not available in the current context.`
+    );
+  }
   assert.equal(
-    toolUnavailableMessage(TOOL.SEND_EMAIL, PROFILE.DISCORD_THREAD, { isActiveMember: false }),
-    '"send_email" is only available to active members.'
-  );
-  assert.equal(
-    toolUnavailableMessage(TOOL.READ_SENT_MESSAGES, PROFILE.WA_DEDICATED_PRIVATE, { isActiveMember: false }),
-    '"read_sent_messages" is only available to active members on WhatsApp.'
+    toolUnavailableMessage(TOOL.PC_POWER, { isActiveMember: false }),
+    'Tool "pc_power" is not available in the current context.'
   );
 });
 
@@ -236,10 +244,14 @@ test('workspace tools document line-cap recovery and shell working-directory pat
   assert.match(shell.parameters.properties.workingDir.description, /use an absolute \/workspace/);
 });
 
-test('the skill library is described on WhatsApp and named nowhere on Discord', () => {
+test('the workspace schemas describe the skill library as readable, never as a write target', () => {
   const workspaceNames = new Set(['list_files', 'search_files', 'read_file', 'write_file', 'edit_file', 'shell']);
-  const ctx = { isActiveMember: true, isAdmin: true, isGroup: false };
-  const descriptions = (platform) => getToolsForUser({ ...ctx, platform })
+  const descriptions = getToolsForUser({
+    isActiveMember: true,
+    isAdmin: true,
+    platform: constants.PLATFORM_WA_DEDICATED,
+    isGroup: false
+  })
     .filter(tool => workspaceNames.has(tool.function?.name))
     .flatMap(tool => [
       tool.function.description,
@@ -248,35 +260,9 @@ test('the skill library is described on WhatsApp and named nowhere on Discord', 
     .filter(Boolean)
     .join('\n');
 
-  const wa = descriptions(constants.PLATFORM_WA_DEDICATED);
-  assert.match(wa, /"skills\/<name>\/<file>" for the skill library/);
-  // Readable, never a write target: workspace/ is the only root offered there.
-  assert.match(wa, /under workspace\/, the one root you can write in/);
-  assert.match(wa, /from attachments\/ or skills\/, copy it into workspace\//);
-  assert.equal(/workspace\/ or skills\//.test(wa), false, wa);
-
-  // On Discord `skills/` is not a root at all, so no schema may offer it.
-  const discord = descriptions(constants.PLATFORM_DISCORD);
-  assert.equal(/skills/i.test(discord), false, discord);
-  assert.match(discord, /"attachments\/<file>" for files from this chat\./);
-  assert.match(discord, /from attachments\/, copy it into workspace\//);
-});
-
-test('the formal request countersignature field is offered to the legal advisor alone', () => {
-  const pdfFor = (isLegal) => getToolsForUser({
-    isActiveMember: true,
-    isAdmin: true,
-    isLegal,
-    platform: constants.PLATFORM_DISCORD,
-    isGroup: true
-  }).find(tool => tool.function?.name === 'generate_formal_request_pdf').function;
-
-  const legal = pdfFor(true);
-  assert.ok('legalSignature' in legal.parameters.properties);
-  assert.doesNotMatch(legal.description, /only from his own turn/);
-
-  // The administrator has no say here: the schema is the same as any member's.
-  const other = pdfFor(false);
-  assert.equal('legalSignature' in other.parameters.properties, false);
-  assert.match(other.description, /only from his own turn/);
+  assert.match(descriptions, /"skills\/<name>\/<file>" for the skill library/);
+  // workspace/ is the only root offered for writing.
+  assert.match(descriptions, /under workspace\/, the one root you can write in/);
+  assert.match(descriptions, /from attachments\/ or skills\/, copy it into workspace\//);
+  assert.equal(/workspace\/ or skills\//.test(descriptions), false, descriptions);
 });

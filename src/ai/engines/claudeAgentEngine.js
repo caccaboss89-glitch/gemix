@@ -112,8 +112,8 @@ async function runClaudeAgentTurn({ ctx, prepared, turnBudgets, responseCtx }) {
 
 async function _runQuery({ ctx, prepared, turnBudgets, responseCtx, profile, waitedMs }) {
   const { claudeAgent } = profile;
-  const { isDiscord, allowVoice, userCtx, workspaceId } = prepared;
-  const effort = resolveEffort(profile, ctx.settings?.effort);
+  const { allowVoice, userCtx, workspaceId } = prepared;
+  const effort = resolveEffort(profile, ctx.settings.effort);
   ensureClaudeCodeDirs(claudeAgent);
 
   // The tools and the prompt that lists them are fixed for the whole query;
@@ -160,7 +160,7 @@ async function _runQuery({ ctx, prepared, turnBudgets, responseCtx, profile, wai
       allowedTools: [`${GEMIX_TOOL_PREFIX}*`, ...builtinTools],
       outputFormat: {
         type: 'json_schema',
-        schema: buildGemixResponseFormat({ includeTitle: isDiscord, allowVoice }).schema
+        schema: buildGemixResponseFormat({ allowVoice }).schema
       },
       hooks: control.hooks,
       settingSources: [],

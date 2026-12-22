@@ -5,7 +5,6 @@
 // Responses input array, behind the immutable static prefix.
 
 import fs from 'fs';
-import constants from '../config/constants.js';
 import { getCapabilities } from '../config/platformCapabilities.js';
 import { projectUserVoiceMessages } from '../attachments/voiceProjection.js';
 import { collectVisibleAttachmentNames, reconcileProjection } from '../attachments/projection.js';
@@ -22,7 +21,6 @@ import { getWorkspacePath, resolveWorkspaceId } from '../utils/workspaceId.js';
 import { touchActivity } from '../utils/workspaceState.js';
 import { listAgentDirectory } from '../sandbox/hostFileGateway.js';
 import { readSettings, isReviewDue, markReviewed } from '../utils/settingsStore.js';
-import { loadRegolamento } from '../utils/regolamento.js';
 import { resolveStorageId, resolveSettingsFileId } from '../utils/userPaths.js';
 import { sendIntermediateNotification } from '../utils/intermediateNotification.js';
 import { wrapUserQuery } from '../utils/systemTags.js';
@@ -104,7 +102,7 @@ async function _normalizeConversation(ctx, workspaceId, allowVoice) {
   try {
     const projected = await projectUserVoiceMessages(
       { history, current: content, storageId: resolveStorageId(ctx) },
-      { language: ctx.settings?.language, signal: ctx.turnBudget?.signal }
+      { language: ctx.settings.language, signal: ctx.turnBudget?.signal }
     );
     history = projected.history;
     content = projected.current;
@@ -118,24 +116,19 @@ async function _normalizeConversation(ctx, workspaceId, allowVoice) {
 }
 
 async function prepareTurn(ctx, ui) {
-  const isDiscord = ctx.platform === constants.PLATFORM_DISCORD;
   const allowVoice = Boolean(getCapabilities(ctx).voiceReply);
   const settingsFileId = resolveSettingsFileId(ctx, ui);
   const preferenceOptions = { allowVoice };
-  ctx.settings = isDiscord ? null : readSettings(settingsFileId, preferenceOptions);
-  ctx.settingsReviewDue = Boolean(
-    ctx.settings && isReviewDue(ctx.settings, Date.now(), preferenceOptions)
-  );
+  ctx.settings = readSettings(settingsFileId, preferenceOptions);
+  ctx.settingsReviewDue = isReviewDue(ctx.settings, Date.now(), preferenceOptions);
   if (ctx.settingsReviewDue) {
     try { await markReviewed(settingsFileId); }
     catch (err) { log.warn(`markReviewed failed: ${err.message}`); }
   }
-  if (isDiscord) ctx.rulesContext = loadRegolamento();
 
   const userCtx = {
     isActiveMember: ui.isActiveMember,
     isAdmin: Boolean(ui.isAdmin),
-    isLegal: Boolean(ui.isLegal),
     isMinecraftPlayer: Boolean(ui.isMinecraftPlayer),
     member: ui.member,
     taskFileId: ui.taskFileId,
@@ -174,7 +167,7 @@ async function prepareTurn(ctx, ui) {
   input[0]._staticPrefix = true;
   input.push(...conversation.history, conversation.query, conversation.runtime);
 
-  return { isDiscord, allowVoice, userCtx, workspaceId, staticInstructions, toolsFp, conversation, input };
+  return { allowVoice, userCtx, workspaceId, staticInstructions, toolsFp, conversation, input };
 }
 
 export { prepareTurn };

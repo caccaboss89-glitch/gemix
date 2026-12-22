@@ -8,11 +8,11 @@ import { getToolsForUser } from '../src/ai/tools.js';
 import constants from '../src/config/constants.js';
 import { executeTool, normalizeToolResult } from '../src/tools/index.js';
 
-const USER_CTX = { platform: constants.PLATFORM_DISCORD };
+const USER_CTX = { platform: constants.PLATFORM_WA_DEDICATED };
 const TOOL_DEFS = getToolsForUser({
   isActiveMember: true,
   isAdmin: false,
-  platform: constants.PLATFORM_DISCORD,
+  platform: constants.PLATFORM_WA_DEDICATED,
   isGroup: false
 });
 

@@ -5,9 +5,9 @@
 // The member list is stored in src/data/members.json (gitignored).
 // This module loads the active members at startup.
 //
-// It is also the only place a role is configured: the `admin` and `legal`
-// flags decide both what the model is told about the caller and who
-// ADMIN_NAME / LEGAL_NAME name, so the two can no longer disagree.
+// It is also the only place the administrator is configured: the `admin` flag
+// decides both what the model is told about the caller and who ADMIN_NAME
+// names, so the two cannot disagree.
 //
 // If the members file is missing or invalid, the loader returns an empty list.
 import fs from 'fs';
@@ -40,10 +40,8 @@ function _validateMembers(value) {
     }
     if (typeof member.email !== 'string' || !member.email.trim()) fields.push('email must be a non-empty string');
     if (typeof member.wa !== 'string' || !member.wa.trim()) fields.push('wa must be a non-empty string');
-    for (const role of ['admin', 'legal']) {
-      if (member[role] !== undefined && typeof member[role] !== 'boolean') {
-        fields.push(`${role} must be boolean when present`);
-      }
+    if (member.admin !== undefined && typeof member.admin !== 'boolean') {
+      fields.push('admin must be boolean when present');
     }
     if (fields.length > 0) errors.push(`${prefix}: ${fields.join('; ')}.`);
     else members.push(member);
@@ -136,39 +134,29 @@ function resolveActiveMemberByName(query) {
 }
 
 /**
- * The name behind a role, read from the flag that grants it.
+ * The administrator's name, read from the flag that grants the role.
  *
- * Each role used to be configured twice - a name in .env and a flag here - and
- * the two drifted apart in silence: .env named the legal advisor while no
- * member carried `legal`, so isLegal was false for everyone and the role never
- * reached a prompt. The flag is what the code acts on, so it is also where the
- * name comes from, and there is nothing left to keep in sync.
+ * The role is singular by design: the prompts name one account owner. A second
+ * holder is a mistake worth saying out loud, not worth refusing to start over.
  *
- * Both roles are singular by design: the prompts name one account owner and
- * one advisor. A second holder is a mistake worth saying out loud, not worth
- * refusing to start over.
- *
- * @param {'admin'|'legal'} flag - the member field that grants the role
- * @param {string} label - the role, for the message
  * @returns {string} The holder's name, or an empty string if nobody holds it
  */
-function _roleHolderName(flag, label) {
-  const holders = ACTIVE_MEMBERS.filter((m) => m[flag] === true);
+function _adminName() {
+  const holders = ACTIVE_MEMBERS.filter((m) => isAdmin(m));
   if (holders.length === 0) {
-    log.warn(`No active member has "${flag}": true in ${MEMBERS_FILE}, so nothing names the ${label}.`);
+    log.warn(`No active member has "admin": true in ${MEMBERS_FILE}, so nothing names the administrator.`);
     return '';
   }
   if (holders.length > 1) {
     log.warn(
-      `${holders.length} active members have "${flag}": true (${holders.map((m) => m.name).join(', ')}); `
-      + `treating ${holders[0].name} as the ${label}.`
+      `${holders.length} active members have "admin": true (${holders.map((m) => m.name).join(', ')}); `
+      + `treating ${holders[0].name} as the administrator.`
     );
   }
   return holders[0].name;
 }
 
-const ADMIN_NAME = _roleHolderName('admin', 'administrator');
-const LEGAL_NAME = _roleHolderName('legal', 'legal advisor');
+const ADMIN_NAME = _adminName();
 
 /**
  * Find a member by WhatsApp JID.
@@ -205,41 +193,26 @@ function isAdmin(member) {
 }
 
 /**
- * Check if a member has legal advisor privileges.
- * @param {object|null|undefined} member - The member object
- * @returns {boolean} True if member exists and has legal flag set to true
- */
-function isLegal(member) {
-  return member?.legal === true;
-}
-
-/**
- * A member's roles as the prompt names them, in one shape for both places that
- * name them: the <ActiveMembers> roster and the <Caller> line, where the label
- * sits inside a parenthesis after the member's name. Both roles are lower case
- * bar the proper noun, so a label reads as one item of that parenthesis rather
- * than as a sentence of its own.
+ * The administrator's role as the prompt names it, in one shape for both places
+ * that name it: the <ActiveMembers> roster and the <Caller> line, where the
+ * label sits inside a parenthesis after the member's name. It is lower case bar
+ * the proper noun, so it reads as one item of that parenthesis rather than as a
+ * sentence of its own.
  *
  * @param {object|null} member - The member object
- * @returns {string} e.g. "GemiX creator and Discord server administrator";
- *   empty when the member holds no role
+ * @returns {string} The label; empty when the member is not the administrator
  */
 function formatRoleLabel(member) {
-  const roles = [];
-  if (isAdmin(member)) roles.push('GemiX creator and Discord server administrator');
-  if (isLegal(member)) roles.push('legal advisor');
-  return roles.join(', ');
+  return isAdmin(member) ? 'GemiX creator and administrator' : '';
 }
 
 export {
   ACTIVE_MEMBERS,
   ADMIN_NAME,
-  LEGAL_NAME,
   findMemberByWa,
   findMemberByEmail,
   resolveActiveMemberByName,
   isAdmin,
-  isLegal,
   formatRoleLabel,
   _validateMembers
 };

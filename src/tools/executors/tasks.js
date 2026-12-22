@@ -2,14 +2,11 @@
 //
 // Scheduled-task executor bindings.
 
-import constants from '../../config/constants.js';
 import { getGroupTaskFileId } from '../../utils/userIdentifier.js';
 import { scheduleTasks } from '../scheduler.js';
 import { readTasks } from '../taskReader.js';
 import { removeTasks } from '../taskRemover.js';
 import { taskToolFailure } from '../../utils/taskToolResult.js';
-
-const { isWhatsAppPlatform } = constants;
 
 async function _scheduleTasks({ args, userCtx }) {
   const taskCtx = {
@@ -28,9 +25,7 @@ async function _scheduleTasks({ args, userCtx }) {
 
 async function _readTasks({ args, userCtx }) {
   const groupFileId = userCtx.isGroup ? getGroupTaskFileId(userCtx.groupId) : null;
-  const includeGroup = Boolean(args.includeGroupTasks)
-    && Boolean(userCtx.isGroup)
-    && isWhatsAppPlatform(userCtx.platform);
+  const includeGroup = Boolean(args.includeGroupTasks) && Boolean(userCtx.isGroup);
   if (args.includeGroupTasks && !includeGroup) {
     return taskToolFailure('includeGroupTasks not available: only in WhatsApp groups.');
   }
@@ -42,7 +37,7 @@ async function _readTasks({ args, userCtx }) {
 }
 
 async function _removeTasks({ args, userCtx }) {
-  const allowGroup = Boolean(userCtx.isGroup) && isWhatsAppPlatform(userCtx.platform);
+  const allowGroup = Boolean(userCtx.isGroup);
   if (args.fromGroup && !allowGroup) {
     return taskToolFailure(
       'fromGroup is only available in WhatsApp group chats. Remove tasks from your personal task file instead.'

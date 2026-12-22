@@ -44,7 +44,7 @@ function write(rel, content) {
   return abs;
 }
 
-/** A real two-page PDF, built with the pdfkit the project already ships. */
+/** A real PDF, one page per text. */
 function writePdf(rel, pages) {
   const abs = path.join(ROOT, rel);
   return new Promise((resolve) => {

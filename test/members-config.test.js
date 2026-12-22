@@ -18,7 +18,7 @@ test('member validation reports the index and field for malformed entries', () =
 
 test('member validation accepts the complete roster shape', () => {
   const result = _validateMembers([
-    { name: 'Good', nicks: ['g'], email: 'good@example.invalid', wa: '1@c.us', legal: true }
+    { name: 'Good', nicks: ['g'], email: 'good@example.invalid', wa: '1@c.us', admin: true }
   ]);
   assert.equal(result.ok, true);
   assert.equal(result.members.length, 1);

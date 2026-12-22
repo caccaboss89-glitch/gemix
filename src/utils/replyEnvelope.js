@@ -22,7 +22,6 @@
  * @param {object} [opts]
  * @param {string|null} [opts.text]
  * @param {Array} [opts.attachments]
- * @param {string} [opts.discordTitle]
  * @param {string|null} [opts.modelUsed]
  * @param {boolean} [opts.systemMessage]
  * @returns {object}
@@ -30,7 +29,6 @@
 function textReply({
   text = null,
   attachments = [],
-  discordTitle = '',
   modelUsed = null,
   systemMessage = false
 } = {}) {
@@ -39,7 +37,6 @@ function textReply({
     voiceBuffer: null,
     isVoiceOnly: false,
     attachments,
-    discordTitle,
     modelUsed,
     systemMessage
   };
@@ -51,12 +48,11 @@ function textReply({
  *
  * @param {string} text
  * @param {object} [opts]
- * @param {string} [opts.discordTitle]
  * @param {string|null} [opts.modelUsed]
  * @returns {object}
  */
-function systemReply(text, { discordTitle = '', modelUsed = null } = {}) {
-  return textReply({ text, discordTitle, modelUsed, systemMessage: true });
+function systemReply(text, { modelUsed = null } = {}) {
+  return textReply({ text, modelUsed, systemMessage: true });
 }
 
 /**
@@ -66,7 +62,6 @@ function systemReply(text, { discordTitle = '', modelUsed = null } = {}) {
  * @param {object} opts
  * @param {Buffer} opts.voiceBuffer
  * @param {Array} [opts.attachments]
- * @param {string} [opts.discordTitle]
  * @param {string|null} [opts.modelUsed]
  * @param {string} opts.transcriptText
  * @param {string|null} [opts.transcriptChatId]
@@ -76,7 +71,6 @@ function systemReply(text, { discordTitle = '', modelUsed = null } = {}) {
 function voiceReply({
   voiceBuffer,
   attachments = [],
-  discordTitle = '',
   modelUsed = null,
   transcriptText,
   transcriptChatId = null,
@@ -87,7 +81,6 @@ function voiceReply({
     voiceBuffer,
     isVoiceOnly: true,
     attachments,
-    discordTitle,
     modelUsed,
     systemMessage: false,
     voiceTranscriptText: transcriptText,

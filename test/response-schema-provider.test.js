@@ -26,17 +26,16 @@ test('every provider gets the same plain spoken-text instructions', () => {
 });
 
 test('the reply schema is closed and every declared top-level field is required', () => {
-  const format = buildGemixResponseFormat({ includeTitle: true, allowVoice: true });
+  const format = buildGemixResponseFormat({ allowVoice: true });
   const schema = format.schema;
   assert.equal(format.strict, true);
   assert.equal(schema.additionalProperties, false);
-  assert.deepEqual(schema.required, ['voice', 'response', 'attachments', 'conversation_title']);
+  assert.deepEqual(schema.required, ['voice', 'response', 'attachments']);
   assert.equal(schema.properties.attachments.maxItems, 10);
   const attachmentPattern = new RegExp(schema.properties.attachments.items.pattern);
   assert.match('workspace/video.mp4', attachmentPattern);
   assert.match('attachments/photo.jpg', attachmentPattern);
   assert.doesNotMatch('https://video.twimg.com/file.mp4', attachmentPattern);
-  assert.equal(schema.properties.conversation_title.maxLength, 80);
 });
 
 test('obsolete message aliases and empty objects are not accepted as structured replies', () => {
@@ -68,15 +67,13 @@ test('a newer truncated reply after a complete object wins over the older object
   assert.equal(parsed.text, 'new answer');
 });
 
-test('structured reply parser enforces attachment and title caps defensively', () => {
+test('structured reply parser enforces the attachment cap defensively', () => {
   const raw = JSON.stringify({
     response: 'ok',
-    attachments: Array.from({ length: 12 }, (_, i) => `workspace/${i}.txt`),
-    conversation_title: 'x'.repeat(100)
+    attachments: Array.from({ length: 12 }, (_, i) => `workspace/${i}.txt`)
   });
   const parsed = parseStructuredReply(raw);
   assert.equal(parsed.attachments.length, 10);
-  assert.equal(parsed.title.length, 80);
 });
 
 test('structured reply parser drops URLs and non-workspace attachment values', () => {

@@ -8,7 +8,6 @@ import { generateVoice } from '../tools/voiceMessage.js';
 import { resolveDeliverySelection } from '../utils/deliverySelection.js';
 import { appendResearchBadge, buildResearchBadgeText } from '../utils/footer.js';
 import { createLogger } from '../utils/logger.js';
-import { sanitizeDiscordThreadTitle } from '../utils/discord.js';
 import { systemReply, textReply, voiceReply } from '../utils/replyEnvelope.js';
 import {
   cleanAssistantResponse,
@@ -30,12 +29,6 @@ function resolveFinalAttachments(parsed, workspaceId) {
   const { attachments, missing } = resolveDeliverySelection(parsed.attachments, workspaceId);
   if (missing.length > 0) log.warn(`Final reply attachments not resolved: ${missing.join(', ')}`);
   return attachments;
-}
-
-function applyParsedTitle(parsed, responseCtx) {
-  if (!parsed.title) return;
-  const title = sanitizeDiscordThreadTitle(stripOutgoingDeliveryArtifacts(parsed.title));
-  if (title) responseCtx.discordTitle = title;
 }
 
 async function buildVoiceReply({ rawResponseText, finalAttachments, budget, ctx, responseCtx, modelUsed }) {
@@ -60,7 +53,6 @@ async function buildVoiceReply({ rawResponseText, finalAttachments, budget, ctx,
   return voiceReply({
     voiceBuffer,
     attachments: finalAttachments,
-    discordTitle: responseCtx.discordTitle || '',
     modelUsed,
     transcriptText: spoken,
     transcriptChatId: ctx.chatId || ctx.groupId || null,
@@ -96,12 +88,11 @@ function _appendResearchBadge(text, responseCtx) {
  */
 async function finalizeTurnReply({ parsed, allowVoice, workspaceId, budget, ctx, responseCtx, modelUsed }) {
   const fallback = () => ({
-    reply: systemReply(FALLBACK_ERROR_PREFIX, { discordTitle: responseCtx.discordTitle || '', modelUsed }),
+    reply: systemReply(FALLBACK_ERROR_PREFIX, { modelUsed }),
     empty: true
   });
   if (!parsed) return fallback();
 
-  applyParsedTitle(parsed, responseCtx);
   const attachments = resolveFinalAttachments(parsed, workspaceId);
   if (allowVoice && parsed.voice) {
     const spoken = await buildVoiceReply({
@@ -123,7 +114,6 @@ async function finalizeTurnReply({ parsed, allowVoice, workspaceId, budget, ctx,
     reply: textReply({
       text: _appendResearchBadge(text, responseCtx) || null,
       attachments,
-      discordTitle: responseCtx.discordTitle || '',
       modelUsed
     }),
     empty: false

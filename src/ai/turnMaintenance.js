@@ -8,7 +8,6 @@ import {
   RELEASE_NOTIFY_ENABLED_PREFIX
 } from '../config/systemMessages.js';
 import { enableReleaseNotify } from '../tools/releaseNotify.js';
-import { sendWhatsAppDirect } from '../tools/whatsappSender.js';
 import { createLogger } from '../utils/logger.js';
 import { systemReply } from '../utils/replyEnvelope.js';
 
@@ -48,7 +47,7 @@ function _enabledMessage(alreadyEnabled) {
 /**
  * Return null when normal admission may continue, otherwise the fixed
  * maintenance response. Dependencies are injectable to exercise persistence
- * and mirror failures without mutating process-global stores.
+ * failures without mutating process-global stores.
  */
 async function handleMaintenanceAdmission(ctx, identity, deps = {}) {
   const maintenanceMode = deps.maintenanceMode ?? envConfig.MAINTENANCE_MODE;
@@ -66,7 +65,6 @@ async function handleMaintenanceAdmission(ctx, identity, deps = {}) {
   }
 
   const enable = deps.enableReleaseNotify || enableReleaseNotify;
-  const sendWhatsApp = deps.sendWhatsAppDirect || sendWhatsAppDirect;
   const target = _releaseNotifyTarget(ctx, identity);
   let result;
   try {
@@ -80,15 +78,7 @@ async function handleMaintenanceAdmission(ctx, identity, deps = {}) {
     return systemReply(`${FALLBACK_ERROR_PREFIX}\n\nNon sono riuscito a salvare l'iscrizione agli aggiornamenti.`);
   }
 
-  const text = _enabledMessage(Boolean(result.alreadyEnabled));
-  if (ctx.platform === constants.PLATFORM_DISCORD && target.waJid) {
-    try {
-      await sendWhatsApp(target.waJid, text);
-    } catch (err) {
-      log.warn(`Maintenance release notify mirror to WhatsApp failed: ${err.message}`);
-    }
-  }
-  return systemReply(text);
+  return systemReply(_enabledMessage(Boolean(result.alreadyEnabled)));
 }
 
 export { extractLeadingCommand, handleMaintenanceAdmission };

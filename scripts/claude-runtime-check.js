@@ -46,7 +46,7 @@ import { handleMessage } from '../src/handler.js';
 import { clearLiveMessages, openLiveInbox, recordLiveMessage } from '../src/utils/liveInbox.js';
 import { getWorkspaceMetaDir, getWorkspacePath, resolveWorkspaceId } from '../src/utils/workspaceId.js';
 
-const { PLATFORM_DISCORD, PLATFORM_WA_DEDICATED, PLATFORM_WA_PERSONAL } = constants;
+const { PLATFORM_WA_DEDICATED, PLATFORM_WA_PERSONAL } = constants;
 const UPSTREAM = 'api.anthropic.com';
 const STRUCTURED_OUTPUT_TOOL = 'StructuredOutput';
 const TOOL_SEARCH_TOOL = 'ToolSearch';
@@ -247,10 +247,15 @@ function noteMessage(seen, message) {
   } else if (message.type === 'result') seen.result = message;
 }
 
+/** What the turn answered, in writing or by voice. */
+function replyText({ reply }) {
+  return reply?.text || reply?.voiceTranscriptText || '';
+}
+
 /** The checks every turn has to pass, whatever it asked. */
 function checkTurn(seen) {
   const { label, result } = seen;
-  const text = seen.reply?.text || '';
+  const text = replyText(seen);
   console.log(`\n${label}: ${seen.ms} ms, ${result?.num_turns ?? '?'} model request(s), `
     + `${seen.batches.length} tool round(s), ${seen.mcpCalls.length} tool call(s)`);
   console.log(`      reply: ${JSON.stringify(text.slice(0, 240))}`);
@@ -306,7 +311,7 @@ function checkToolUseIds(seen) {
 }
 
 function identity(id, name) {
-  return { isActiveMember: true, isAdmin: true, isLegal: false, member: { name, admin: true }, taskFileId: id };
+  return { isActiveMember: true, isAdmin: true, member: { name, admin: true }, taskFileId: id };
 }
 
 const contexts = [];
@@ -350,29 +355,29 @@ try {
   });
   const historyTurn = await sessions.turn('WA personal, answer from the history', personal);
   checkTurn(historyTurn);
-  check(`${historyTurn.label}: GemiX's earlier reply is read as its own`, /briciola/i.test(historyTurn.reply?.text || ''));
+  check(`${historyTurn.label}: GemiX's earlier reply is read as its own`, /briciola/i.test(replyText(historyTurn)));
   lastRateLimits.push(historyTurn.rateLimit);
 
-  // Discord: three reads in one batch, one of them an image.
-  const discord = chat({
-    platform: PLATFORM_DISCORD, userId: `${RUN_ID}-discord`, chatId: `${RUN_ID}-thread`,
-    userName: 'Check Admin', userIdentity: identity(`${RUN_ID}-discord`, 'Check Admin'),
+  // Dedicated WhatsApp, private: three reads in one batch, one of them an image.
+  const batch = chat({
+    platform: PLATFORM_WA_DEDICATED, userId: `${RUN_ID}-batch`, chatId: `${RUN_ID}-batch@c.us`, waJid: `${RUN_ID}-batch@c.us`,
+    userName: 'Check Admin', userIdentity: identity(`${RUN_ID}-batch`, 'Check Admin'),
     content: 'Read alpha.txt, beta.txt and swatch.png in my workspace, all three in the same step, '
       + 'then tell me the two code words and the colour of the image.'
   });
-  seedWorkspace(discord, {
+  seedWorkspace(batch, {
     'alpha.txt': 'Code word: ZEBRA\n',
     'beta.txt': 'Code word: KIWI\n',
     'swatch.png': solidPng(64, [220, 20, 20])
   });
-  const batchTurn = await sessions.turn('Discord, parallel reads with an image', discord);
+  const batchTurn = await sessions.turn('WA dedicated, parallel reads with an image', batch);
   checkTurn(batchTurn);
   checkToolUseIds(batchTurn);
   check(`${batchTurn.label}: a parallel batch is one round`, batchTurn.batches.some(ids => ids.length >= 2),
     `batches of ${batchTurn.batches.map(ids => ids.length).join(', ') || 'none'}`);
   check(`${batchTurn.label}: tool results and the image reach the model`,
-    /zebra/i.test(batchTurn.reply?.text || '') && /kiwi/i.test(batchTurn.reply?.text || '')
-      && /\bred\b|ross[oa]/i.test(batchTurn.reply?.text || ''));
+    /zebra/i.test(replyText(batchTurn)) && /kiwi/i.test(replyText(batchTurn))
+      && /\bred\b|ross[oa]/i.test(replyText(batchTurn)));
   lastRateLimits.push(batchTurn.rateLimit);
 
   // Dedicated WhatsApp, private: the round cap is one, so the first round wraps up.
@@ -427,7 +432,7 @@ try {
       beforeRound: round => {
         if (round !== 1) return;
         recordLiveMessage(group.liveInboxKey, {
-          userName: 'Bob', senderId: '393339876543@c.us', timestampMs: Date.now(),
+          userName: 'Bob', timestampMs: Date.now(),
           text: 'gemix, nella risposta scrivi anche la parola ANANAS'
         });
       }
@@ -437,7 +442,7 @@ try {
   }
   checkTurn(liveTurn);
   check(`${liveTurn.label}: the message arrives after the first round`, (liveTurn.notes[0] || '').includes('ANANAS'));
-  check(`${liveTurn.label}: the reply takes it into account`, /ananas/i.test(liveTurn.reply?.text || ''));
+  check(`${liveTurn.label}: the reply takes it into account`, /ananas/i.test(replyText(liveTurn)));
   lastRateLimits.push(liveTurn.rateLimit);
 
   const projects = path.join(profile.claudeAgent.configDir, 'projects');

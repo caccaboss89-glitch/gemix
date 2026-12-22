@@ -4,7 +4,7 @@
 // record (if active), active status, Minecraft player status and the canonical
 // taskFileId (memory, scheduled reminders, etc.).
 
-import { findMemberByWa, isAdmin, isLegal  } from '../config/members.js';
+import { findMemberByWa, isAdmin  } from '../config/members.js';
 import { isMinecraftPlayer } from '../config/minecraftPlayers.js';
 import constants from '../config/constants.js';
 
@@ -12,8 +12,8 @@ import constants from '../config/constants.js';
  * Identifies a user and returns unified identity info.
  * @param {object} ctx - Message context
  * @param {string} ctx.userId - WhatsApp JID, or its bare number
- * @returns {{ member: object|null, isActiveMember: boolean, isAdmin: boolean, isLegal: boolean,
- *   isMinecraftPlayer: boolean, taskFileId: string }}
+ * @returns {{ member: object|null, isActiveMember: boolean, isAdmin: boolean, isMinecraftPlayer: boolean,
+ *   taskFileId: string }}
  */
 function identifyUser(ctx) {
   const jid = ctx.userId.includes('@') ? ctx.userId : ctx.userId + '@c.us';
@@ -30,7 +30,6 @@ function identifyUser(ctx) {
     member,
     isActiveMember: member !== null,
     isAdmin: isAdmin(member),
-    isLegal: isLegal(member),
     isMinecraftPlayer: isMinecraftPlayer(jid),
     taskFileId
   };
