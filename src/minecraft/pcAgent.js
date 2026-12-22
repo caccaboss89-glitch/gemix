@@ -172,8 +172,9 @@ function createAgentHandler({
   async function status() {
     const pc = await probe();
     const state = await serverState(pc);
-    // A shutdown still reading the state is not announced: a server that is starting refuses it.
-    return { ...state, address: address(), shuttingDown: isHeldByShutdown() && (stopping || poweringOff) };
+    // A shutdown still reading the state is announced only if the server is down: one that is starting refuses it.
+    const goingOff = stopping || poweringOff || state.server === 'stopped';
+    return { ...state, address: address(), shuttingDown: isHeldByShutdown() && goingOff };
   }
 
   function logSize() {

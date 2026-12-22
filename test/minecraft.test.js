@@ -977,3 +977,37 @@ test('a power-on is refused when the PC it woke is already shutting down', async
   );
   assert.equal(awake, true);
 });
+
+test('a stop and a shutdown that together find the server down both say that the PC is going off', async () => {
+  for (const order of [['/shutdown', '/stop'], ['/stop', '/shutdown']]) {
+    const pc = agentOnFakePc();
+    const reading = pc.hold('probe');
+    const requests = [];
+    for (const route of order) {
+      requests.push(track(pc.handle('POST', route)));
+      await settle();
+    }
+    reading.resolve();
+    for (const request of requests) assert.equal((await request.done).value?.shuttingDown, true, order.join(', then '));
+    assert.equal(pc.powerOffs, 1);
+  }
+});
+
+test('a stop that fails once the server is down does not fail the start waiting for it', async () => {
+  const pc = agentOnFakePc({ javaRunning: true });
+  const saving = pc.hold('stop');
+  const stopping = track(pc.handle('POST', '/stop'));
+  await settle();
+  const watching = pc.hold('probe');
+  saving.resolve();
+  await settle();
+  const starting = track(pc.start());
+  await settle();
+  assert.equal(starting.settled, false);
+  assert.equal(pc.launches, 0);
+
+  watching.reject(new Error('probe failed'));
+  assert.equal((await stopping.done).error?.message, 'probe failed');
+  assert.equal((await starting.done).value?.server, 'starting');
+  assert.equal(pc.launches, 1);
+});
