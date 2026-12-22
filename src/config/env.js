@@ -19,6 +19,7 @@ const toIntInRange = (val, min, max, defaultVal) => {
 
 const XAI_USE_API_KEY = toBool(process.env.XAI_USE_API_KEY, false);
 const GEMIX_TEMP_FILE_PORT = toIntInRange(process.env.GEMIX_TEMP_FILE_PORT, 1, 65535, 0);
+const DISCORD_OWNER_ID = (process.env.DISCORD_OWNER_ID || '').trim();
 const SEARCH_IMAGE_BASE_URL = normalizeHttpBaseUrl(
   process.env.SEARCH_IMAGE_BASE_URL || 'http://127.0.0.1:8888'
 ) || '';
@@ -55,7 +56,7 @@ const REQUIRED = [
   'OPENROUTER_API_KEY',
   'MUSIC_MODEL',
   'OPENROUTER_HTTP_REFERER',
-  'BOT_TOKEN',
+  'DISCORD_BOT_TOKEN',
   'GUILD_ID',
   'BOT_EMAIL',
   'BOT_PASS',
@@ -72,6 +73,11 @@ const REQUIRED = [
 function checkTempFilePort() {
   if (isUnset('GEMIX_TEMP_FILE_PORT') || GEMIX_TEMP_FILE_PORT) return [];
   return ['GEMIX_TEMP_FILE_PORT (must be a port number between 1 and 65535)'];
+}
+
+function checkOwnerId() {
+  if (isUnset('DISCORD_OWNER_ID') || /^\d{17,20}$/.test(DISCORD_OWNER_ID)) return [];
+  return ['DISCORD_OWNER_ID (must be a Discord user ID: 17 to 20 digits)'];
 }
 
 function checkCloudflarePairs() {
@@ -117,6 +123,17 @@ const ROLE_REQUIREMENTS = {
     program: 'the Minecraft agent',
     required: ['MINECRAFT_AGENT_TOKEN', 'MINECRAFT_SERVER_SCRIPT'],
     checks: []
+  },
+  remote: {
+    program: 'the emergency remote',
+    required: [
+      'DISCORD_BOT_TOKEN',
+      'DISCORD_OWNER_ID',
+      'MINECRAFT_PC_HOST',
+      'MINECRAFT_PC_MAC',
+      'MINECRAFT_AGENT_TOKEN'
+    ],
+    checks: [checkOwnerId]
   }
 };
 const { program, required, checks } = ROLE_REQUIREMENTS[processRole()];
@@ -217,7 +234,9 @@ export default {
   // exist: both TTS backends map them to their own voices (media/ttsVoices.js).
   TTS_VOICE: /^female$/i.test(process.env.TTS_VOICE || '') ? 'female' : 'male',
 
-  BOT_TOKEN: process.env.BOT_TOKEN,
+  DISCORD_BOT_TOKEN: process.env.DISCORD_BOT_TOKEN,
+  // The one Discord account the emergency remote obeys (src/remote).
+  DISCORD_OWNER_ID,
   GUILD_ID: process.env.GUILD_ID,
   BOT_EMAIL: process.env.BOT_EMAIL,
   BOT_PASS: process.env.BOT_PASS,
@@ -289,10 +308,11 @@ export default {
   // Minecraft server on the admin's PC (src/minecraft). GemiX wakes the PC with
   // a magic packet to MINECRAFT_PC_MAC, sent to MINECRAFT_PC_BROADCAST, and
   // then talks to the agent at MINECRAFT_PC_HOST:MINECRAFT_AGENT_PORT with
-  // MINECRAFT_AGENT_TOKEN. The agent runs on the PC from this same file and
-  // starts MINECRAFT_SERVER_SCRIPT. The feature is off while MINECRAFT_ENABLED
-  // is false or the host, the MAC or the token is missing; the switch is
-  // GemiX's alone, the agent ignores it.
+  // MINECRAFT_AGENT_TOKEN. The emergency remote (src/remote) does the same with
+  // the same settings. The agent runs on the PC from this same file and starts
+  // MINECRAFT_SERVER_SCRIPT. The feature is off in GemiX while MINECRAFT_ENABLED
+  // is false or the host, the MAC or the token is missing; the switch is GemiX's
+  // alone, the remote and the agent ignore it.
   MINECRAFT_ENABLED: toBool(process.env.MINECRAFT_ENABLED, true),
   MINECRAFT_PC_HOST: process.env.MINECRAFT_PC_HOST || '',
   MINECRAFT_PC_MAC: process.env.MINECRAFT_PC_MAC || '',

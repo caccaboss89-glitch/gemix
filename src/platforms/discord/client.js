@@ -9,7 +9,7 @@ import { Client, GatewayIntentBits, Partials, AttachmentBuilder, Events } from '
 import envConfig from '../../config/env.js';
 import constants from '../../config/constants.js';
 
-const { BOT_TOKEN, GUILD_ID } = envConfig;
+const { DISCORD_BOT_TOKEN, GUILD_ID } = envConfig;
 const { DISCORD_THREAD_NAME, MAX_HISTORY, PLATFORM_DISCORD } = constants;
 
 import { identifyUser } from '../../utils/userIdentifier.js';
@@ -117,7 +117,7 @@ async function initDiscord(options = {}) {
 
   discordClient.gemixLifecycleState = { status: 'connecting', error: null };
   try {
-    await loginDiscordWithRetry(discordClient, BOT_TOKEN, options.login);
+    await loginDiscordWithRetry(discordClient, DISCORD_BOT_TOKEN, options.login);
   } catch (err) {
     discordClient.gemixLifecycleState = { status: 'failed', error: err.message };
     log.error('Discord login failed:', err.message);

@@ -131,10 +131,10 @@ export default {
   // the workspace's own 4h TTL.
   //
   // The two numbers are one decision: 12.6 GB on the host, minus GemiX itself
-  // (restarted at 3 GB), the three other bots it shares the machine with, the
-  // service containers (sandbox proxy, SearXNG, agent-search) and the system,
-  // leaves roughly 3 GB for sandboxes - 4 x 768 MB. Recompute them together if
-  // the machine or its tenants change.
+  // (restarted at 3 GB), its emergency remote, the other bots it shares the
+  // machine with, the service containers (sandbox proxy, SearXNG, agent-search)
+  // and the system, leaves roughly 3 GB for sandboxes - 4 x 768 MB. Recompute
+  // them together if the machine or its tenants change.
   SANDBOX_MEMORY_MB: 768,
   SANDBOX_MAX_CONTAINERS: 4,
   SANDBOX_IDLE_TTL_MS: 15 * 60 * 1000,
