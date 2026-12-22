@@ -13,8 +13,7 @@
 //
 //   /workspace     rw   host build_workspace dir for this workspaceId
 //   /attachments   ro   host projection of this conversation's files
-//   /skills        ro   the deployment's shared skill library, on the platforms
-//                       that offer it (see config/platformCapabilities.js)
+//   /skills        ro   the deployment's shared skill library
 //
 // Nothing else is mounted and no credential is passed in. The container runs
 // GemiX's own tools and whatever the model asks for, so it gets no bearer, no
@@ -151,14 +150,8 @@ function containerEnv() {
 /**
  * Spawn a fresh container for `workspaceId`. Its quota monitor is PID 1 and
  * tools attach through docker exec.
- *
- * `mountSkills` decides whether the library is bound in at all. A workspace
- * belongs to exactly one chat, so the answer never changes for a given id and
- * the pooled container can be reused without rechecking it. The caller passes
- * what its platform allows; nothing here can derive it, and a missing answer
- * means no mount, so a new caller cannot get it by accident.
  */
-async function _spawnContainer(workspaceId, { mountSkills = false } = {}) {
+async function _spawnContainer(workspaceId) {
   const slug = workspaceIdToSlug(workspaceId);
   if (!slug) throw new Error('Cannot resolve workspace slug');
 
@@ -168,11 +161,8 @@ async function _spawnContainer(workspaceId, { mountSkills = false } = {}) {
   // root has to exist even before anything is projected into it.
   const attachmentsDir = ensureAttachmentsDir(workspaceId);
   if (!attachmentsDir) throw new Error('Cannot ensure attachments directory');
-  let skillsDir = null;
-  if (mountSkills) {
-    skillsDir = ensureSkillsDir();
-    if (!skillsDir) throw new Error('Cannot ensure skills directory');
-  }
+  const skillsDir = ensureSkillsDir();
+  if (!skillsDir) throw new Error('Cannot ensure skills directory');
   ensureWorkspaceWritable(workspaceId);
 
   const nonce = crypto.randomBytes(3).toString('hex');
@@ -184,9 +174,9 @@ async function _spawnContainer(workspaceId, { mountSkills = false } = {}) {
 
   const binds = [
     `${workspaceDir}:/workspace:rw`,
-    `${attachmentsDir}:/attachments:ro`
+    `${attachmentsDir}:/attachments:ro`,
+    `${skillsDir}:/skills:ro`
   ];
-  if (skillsDir) binds.push(`${skillsDir}:/skills:ro`);
 
   const hostConfig = {
     NetworkMode: networkName,
@@ -299,13 +289,13 @@ function _replacePoolGeneration(pool, key, expected, factory) {
   return generation;
 }
 
-function _bootGeneration(workspaceId, opts, staleEntry = null) {
+function _bootGeneration(workspaceId, staleEntry = null) {
   return async () => {
     if (staleEntry) {
       log.warn(`Stale workspace container for ${workspaceId}, recreating`);
       await _killEntry(staleEntry);
     }
-    const entry = await _spawnContainer(workspaceId, opts);
+    const entry = await _spawnContainer(workspaceId);
     entry.lastUsedAt = Date.now();
     log.info(`workspace container ready workspace=${workspaceId} container=${entry.containerName}`);
     return entry;
@@ -326,7 +316,7 @@ function _bootGeneration(workspaceId, opts, staleEntry = null) {
  *
  * @param {string} workspaceId
  */
-async function getOrCreate(workspaceId, opts = {}) {
+async function getOrCreate(workspaceId) {
   if (!workspaceId) throw new Error('workspaceId is required');
   if (_shuttingDown) throw new Error('Sandbox runtime is shutting down.');
 
@@ -346,7 +336,7 @@ async function getOrCreate(workspaceId, opts = {}) {
         _pool,
         workspaceId,
         undefined,
-        _bootGeneration(workspaceId, opts)
+        _bootGeneration(workspaceId)
       );
       if (!pending) continue;
     }
@@ -369,7 +359,7 @@ async function getOrCreate(workspaceId, opts = {}) {
       _pool,
       workspaceId,
       pending,
-      _bootGeneration(workspaceId, opts, entry)
+      _bootGeneration(workspaceId, entry)
     );
     if (!replacement || replacement === pending) continue;
     try {
@@ -487,7 +477,7 @@ function buildExecSpec({ command, timeoutMs } = {}) {
 async function execInWorkspace(workspaceId, opts = {}) {
   const { cmd, timeoutMs } = buildExecSpec(opts);
   const hasInput = opts.input !== undefined && opts.input !== null;
-  const entry = await getOrCreate(workspaceId, { mountSkills: Boolean(opts.mountSkills) });
+  const entry = await getOrCreate(workspaceId);
   entry.lastUsedAt = Date.now();
 
   const exec = await entry.container.exec({

@@ -1,4 +1,3 @@
-import { getCapabilities } from '../../src/config/platformCapabilities.js';
 import { getToolsForUser } from '../../src/ai/tools.js';
 import { ISSUES } from './validationIssues.js';
 import { validateToolDumpLeaks } from './schemaValidators.js';
@@ -50,19 +49,10 @@ function _validateWorkspaceToolDescriptions(platform) {
   }
 }
 
-function _validateWorkspaceMounts(dump, platform) {
+function _validateWorkspaceMounts(dump) {
   const block = dump.split('--- MOUNTS ---')[1]?.split('\n\n')[0] || '';
-  for (const root of ['/workspace', '/attachments']) {
+  for (const root of ['/workspace', '/attachments', '/skills']) {
     if (!block.includes(root)) ISSUES.push({ caseId: 'workspace', msg: `MOUNTS does not list ${root}` });
-  }
-  const hasSkills = Boolean(getCapabilities({ platform, isGroup: false }).skills);
-  if (hasSkills !== block.includes('/skills')) {
-    ISSUES.push({
-      caseId: 'workspace',
-      msg: hasSkills
-        ? 'MOUNTS omits /skills, which the tool schemas in this dump name'
-        : 'MOUNTS lists /skills, which this platform does not mount'
-    });
   }
   if (/\/(attachments|skills)\s+rw/.test(block)) {
     ISSUES.push({ caseId: 'workspace', msg: 'MOUNTS shows a read-only root as writable' });
@@ -74,7 +64,7 @@ function validateWorkspaceRuntimeDump(dump, platform) {
     ISSUES.push({ caseId: 'workspace', msg: 'workspace dump missing its header' });
     return;
   }
-  _validateWorkspaceMounts(dump, platform);
+  _validateWorkspaceMounts(dump);
   _validateWorkspaceExecEnv(dump);
   _validateWorkspaceToolDescriptions(platform);
   validateToolDumpLeaks(dump, 'workspace');

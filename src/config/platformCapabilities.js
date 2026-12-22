@@ -49,32 +49,17 @@ const TOOL = {
 
 const CAPS = {
   [PROFILE.WA_PERSONAL]: {
-    platform: PLATFORM_WA_PERSONAL,
-    isWhatsApp: true,
     isGroup: false,
-    longTermMemory: true,
-    workspace: true,
-    skills: true,
     historyTranscriptionNote: false,
     voiceReply: false
   },
   [PROFILE.WA_DEDICATED_PRIVATE]: {
-    platform: PLATFORM_WA_DEDICATED,
-    isWhatsApp: true,
     isGroup: false,
-    longTermMemory: true,
-    workspace: true,
-    skills: true,
     historyTranscriptionNote: true,
     voiceReply: true
   },
   [PROFILE.WA_DEDICATED_GROUP]: {
-    platform: PLATFORM_WA_DEDICATED,
-    isWhatsApp: true,
     isGroup: true,
-    longTermMemory: true,
-    workspace: true,
-    skills: true,
     historyTranscriptionNote: true,
     voiceReply: true
   }
@@ -219,26 +204,15 @@ function buildAnswerLines(profile, opts = {}) {
     + 'they are teasing you: recognise it, drop the topic, do not answer it straight. If you spot a past mistake of '
     + `yours in the history (${pastMistakeExample}), correct course instead of repeating it.`,
     'Stickers and meme images are emotional reactions. Reply lightly and acknowledge the tone, '
-    + 'without describing the image or asking what it means.'
-  ];
-
-  if (cap.longTermMemory) {
-    lines.push('Follow the language, tone and instructions in `<CurrentSettings>` when you reply.');
-  }
-
-  const sources = ['the chat history', 'this prompt', 'the user\'s message'];
-  if (cap.longTermMemory) sources.push('`<CurrentSettings>`');
-  sources.push('tool results');
-  lines.push(
-    `Ground everything you say in what you can actually see: ${sources.join(', ')}. `
+    + 'without describing the image or asking what it means.',
+    'Follow the language, tone and instructions in `<CurrentSettings>` when you reply.',
+    'Ground everything you say in what you can actually see: the chat history, this prompt, the user\'s message, '
+    + '`<CurrentSettings>`, tool results. '
     + 'Never invent or assume facts, names, dates, numbers, links, file paths, quoted text, '
-    + 'or the contents of a file you were not shown.'
-  );
-
-  lines.push(
+    + 'or the contents of a file you were not shown.',
     'Every GemiX function result has `success` plus `status`: `ok` is complete, `degraded` is usable with stated '
     + 'limitations, and `failed` is unusable. Read the returned fields and message for the tool-specific details.'
-  );
+  ];
 
   let verifyTools = 'the appropriate available search tool for facts';
   if (has(TOOL.READ_TASKS)) {
@@ -317,7 +291,7 @@ function buildVisibilityLines(profile) {
     'A remote URL by itself is not content you have inspected. Use the appropriate web tool, or download a file '
     + 'into workspace/ and open it with read_file, before making claims about what it contains.'
   ];
-  if (cap.isWhatsApp && !cap.voiceReply) {
+  if (!cap.voiceReply) {
     lines.push(
       'Voice replies are not available in this personal-account chat: voice messages live on the '
       + 'dedicated GemiX WhatsApp account. Say so if you are asked.'

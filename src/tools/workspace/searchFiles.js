@@ -42,7 +42,7 @@ function _globToRegExp(pattern) {
  * @param {string} [args.path] - root to search, defaults to `workspace/`
  * @param {string} workspaceId
  */
-function searchFiles(args = {}, workspaceId, opts = {}) {
+function searchFiles(args = {}, workspaceId) {
   const namePattern = typeof args.namePattern === 'string' ? args.namePattern.trim() : '';
   const contains = typeof args.contains === 'string' ? args.contains : '';
   if (!namePattern && !contains) {
@@ -50,8 +50,8 @@ function searchFiles(args = {}, workspaceId, opts = {}) {
   }
 
   const raw = typeof args.path === 'string' && args.path.trim() ? args.path.trim() : `${ROOT.WORKSPACE}/`;
-  const resolved = parseAgentPath(raw, opts);
-  if (!resolved) return invalidPathError(raw, opts);
+  const resolved = parseAgentPath(raw);
+  if (!resolved) return invalidPathError(raw);
   const listing = listAgentDirectory(workspaceId, resolved.display, {
     limit: constants.WORKSPACE_MAX_ENTRIES,
     maxEntries: constants.WORKSPACE_MAX_ENTRIES

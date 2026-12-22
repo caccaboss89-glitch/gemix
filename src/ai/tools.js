@@ -4,7 +4,7 @@
 // only platform/profile composition, which tools wait to be loaded, access
 // checks and the public exports used by the dispatcher and capability matrix.
 
-import { PROFILE, TOOL, getCapabilities, resolveProfile } from '../config/platformCapabilities.js';
+import { PROFILE, TOOL, resolveProfile } from '../config/platformCapabilities.js';
 import { FEATURE, isFeatureAvailable } from '../features/featureBindings.js';
 import { RUNTIME, resolveProviderProfile } from './providers/providerProfile.js';
 import { isMinecraftEnabled } from '../minecraft/controller.js';
@@ -30,7 +30,7 @@ import {
   buildScheduleTasksTool
 } from './tools/taskCatalog.js';
 import { TOOL_READ_PAGE, TOOL_SEARCH_IMAGE, TOOL_SEARCH_WEB } from './tools/webCatalog.js';
-import { workspaceTools } from './tools/workspaceCatalog.js';
+import { WORKSPACE_TOOLS } from './tools/workspaceCatalog.js';
 
 /**
  * @typedef {object} ToolContext
@@ -93,9 +93,8 @@ function getToolsForUser(toolCtx) {
   tools.push(TOOL_GENERATE_MUSIC);
 
   // The agentic workspace is foundational in every chat; read_file is the
-  // universal local-file gateway. The skill library is not: where the context
-  // does not offer it, no schema may name it.
-  tools.push(...workspaceTools({ skills: Boolean(getCapabilities(toolCtx).skills) }));
+  // universal local-file gateway.
+  tools.push(...WORKSPACE_TOOLS);
 
   if (isActiveMember) {
     tools.push(buildEmailTool(isAdmin));

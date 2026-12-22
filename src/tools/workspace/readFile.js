@@ -77,12 +77,9 @@ async function readFile(args = {}, workspaceId, opts = {}) {
   const raw = typeof args.path === 'string' ? args.path : '';
   if (!raw.trim()) return { success: false, error: 'Missing required argument "path".' };
 
-  const parsed = parseAgentPath(raw, opts);
-  if (!parsed) return invalidPathError(raw, opts);
+  const parsed = parseAgentPath(raw);
+  if (!parsed) return invalidPathError(raw);
 
-  // The gateway resolves in the full namespace, so it is handed the path this
-  // chat resolved to and not the model's string: where the library is off,
-  // `skills/x` is a workspace directory and must be read as one.
   let snapshot;
   try { snapshot = snapshotAgentFile(workspaceId, parsed.display); }
   catch (err) {
