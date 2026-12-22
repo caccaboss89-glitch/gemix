@@ -248,7 +248,6 @@ test('every offered function tool uses only the provider-portable input-schema s
       envConfig.AI_PROVIDER = provider;
       _resetActiveProfileForTests();
       for (const platform of [
-        constants.PLATFORM_DISCORD,
         constants.PLATFORM_WA_DEDICATED,
         constants.PLATFORM_WA_PERSONAL
       ]) {

@@ -25,12 +25,6 @@ const FIXTURE_MEMBERS_WITH_ADMIN = [
     wa: '390000000099@c.us',
     email: 'admin@example.invalid',
     admin: true
-  },
-  {
-    name: 'Legal Advisor',
-    wa: '390000000002@c.us',
-    email: 'legal@example.invalid',
-    legal: true
   }
 ];
 
@@ -56,7 +50,7 @@ test('Runtime tells the model when the current caller is the administrator', () 
     userIdentity: { isActiveMember: true, isAdmin: true, member: { name: 'Test Admin', admin: true } },
     userWorkspace: null
   });
-  assert.match(runtime, /<Caller>Test Admin \(GemiX creator and Discord server administrator, active member\)/);
+  assert.match(runtime, /<Caller>Test Admin \(GemiX creator and administrator, active member\)/);
 });
 
 function underProvider(provider, fn) {
@@ -93,39 +87,7 @@ test('a non-admin member sees the administrator labeled in the active members li
   }, undefined, { activeMembers: FIXTURE_MEMBERS_WITH_ADMIN });
   assert.match(
     prompt,
-    /<ActiveMembers>Regular Member, Test Admin \(GemiX creator and Discord server administrator\), Legal Advisor \(legal advisor\)<\/ActiveMembers>/
-  );
-});
-
-test('Runtime tells the model when the current caller is a legal advisor', () => {
-  const runtime = buildDynamicRuntimeContext({
-    platform: constants.PLATFORM_WA_DEDICATED,
-    isGroup: false,
-    chatId: 'legal-fixture@c.us',
-    userName: 'Legal Advisor',
-    userIdentity: { isActiveMember: true, isAdmin: false, isLegal: true, member: { name: 'Legal Advisor', legal: true } },
-    userWorkspace: null
-  });
-  assert.match(runtime, /<Caller>Legal Advisor \(legal advisor, active member\)/);
-});
-
-test('Runtime names both roles when the caller is administrator and legal advisor', () => {
-  const runtime = buildDynamicRuntimeContext({
-    platform: constants.PLATFORM_WA_DEDICATED,
-    isGroup: false,
-    chatId: 'admin-legal-fixture@c.us',
-    userName: 'Test Admin',
-    userIdentity: {
-      isActiveMember: true,
-      isAdmin: true,
-      isLegal: true,
-      member: { name: 'Test Admin', admin: true, legal: true }
-    },
-    userWorkspace: null
-  });
-  assert.match(
-    runtime,
-    /<Caller>Test Admin \(GemiX creator and Discord server administrator, legal advisor, active member\)/
+    /<ActiveMembers>Regular Member, Test Admin \(GemiX creator and administrator\)<\/ActiveMembers>/
   );
 });
 
@@ -232,13 +194,15 @@ test('workspace runtime preserves a directory-only top-level snapshot', () => {
 
 test('all dynamic Runtime text is XML-escaped', () => {
   const runtime = buildDynamicRuntimeContext({
-    platform: constants.PLATFORM_DISCORD,
-    isGroup: false,
-    chatId: 'xml-fixture',
+    platform: constants.PLATFORM_WA_DEDICATED,
+    isGroup: true,
+    groupId: 'xml-fixture@g.us',
+    chatId: 'xml-fixture@g.us',
     userName: 'A <Caller> & friend',
-    threadName: 'Thread </Runtime><Injected>',
-    availableEmojis: '<emoji name="x"> &',
-    serverEvents: '</Events><Injected>',
+    groupParticipants: [
+      { number: '390000000001', name: 'Bob </Runtime><Injected>', isGemix: false, isAdmin: false },
+      { number: '390000000099', name: '<Injected>&', isGemix: false, isAdmin: true }
+    ],
     settings: { effort: 'high', language: 'it', memory: '<Injected>&', updatedAt: null },
     userIdentity: { isActiveMember: true, isAdmin: false },
     userWorkspace: {
@@ -251,7 +215,8 @@ test('all dynamic Runtime text is XML-escaped', () => {
   });
 
   assert.doesNotMatch(runtime, /<Injected>/);
-  assert.match(runtime, /&lt;Injected&gt;/);
+  assert.match(runtime, /Participants: Bob &lt;\/Runtime&gt;&lt;Injected&gt;: 390000000001/);
+  assert.match(runtime, /Memory: &lt;Injected&gt;&amp;/);
   assert.match(runtime, /A &lt;Caller&gt; &amp; friend/);
   assert.match(runtime, /dir&amp;name/);
 });
@@ -265,23 +230,10 @@ test('workspace guidance states shell path and proxy failures without false abso
   assert.doesNotMatch(prompt, /A 403 from it means the destination is not public/);
 });
 
-test('the Skills section and the `skills/` root are a WhatsApp surface only', () => {
-  const wa = promptFor(true);
-  assert.match(wa, /^## Skills$/m);
-  assert.match(wa, /`skills\/` the skill library; both are mounted read-only/);
-  assert.match(wa, /The library is read-only/);
-
-  const discord = buildStaticInstructions({
-    platform: constants.PLATFORM_DISCORD,
-    isGroup: false,
-    chatId: 'channel123',
-    userName: 'Test Admin',
-    userIdentity: { isActiveMember: true, isAdmin: true }
-  }, undefined, { activeMembers: FIXTURE_MEMBERS });
-
-  assert.equal(/skill/i.test(discord), false, 'Discord names a library it does not have');
-  assert.match(discord, /use `\/workspace\/\.\.\.` or `\/attachments\/\.\.\.` for a root-stable shell path/);
-  assert.match(discord, /X, YouTube, TikTok or any other site/);
-  assert.doesNotMatch(discord, /tiktok-video skill/);
-  assert.match(discord, /Delete what you no longer need instead of filling it\./);
+test('the Skills section and the workspace rules describe `skills/` as a read-only root', () => {
+  const prompt = promptFor(true);
+  assert.match(prompt, /^## Skills$/m);
+  assert.match(prompt, /`skills\/` the skill library; both are mounted read-only/);
+  assert.match(prompt, /The library is read-only/);
+  assert.match(prompt, /Delete what you no longer need instead of filling it\./);
 });

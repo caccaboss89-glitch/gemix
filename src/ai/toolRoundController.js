@@ -8,7 +8,7 @@
 
 import { getToolAccessError } from './tools.js';
 import { toolResultItems } from './responsesItems.js';
-import { resolveProfile, toolUnavailableMessage } from '../config/platformCapabilities.js';
+import { toolUnavailableMessage } from '../config/platformCapabilities.js';
 import { executeTool } from '../tools/index.js';
 import {
   planHandlerToolCalls,
@@ -24,7 +24,7 @@ import { summarizeToolCall, summarizeToolResult } from '../utils/toolLogSummary.
 const log = createLogger('ToolRound');
 
 function _unavailableMessage(toolName, ctx) {
-  return toolUnavailableMessage(toolName, resolveProfile(ctx), {
+  return toolUnavailableMessage(toolName, {
     isActiveMember: Boolean(ctx.userIdentity?.isActiveMember)
   });
 }

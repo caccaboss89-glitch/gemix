@@ -10,45 +10,28 @@
 // replacement block and native tools, and explicit Claude cases the Claude
 // Agent runtime, independently of whichever provider the developer's .env
 // selects.
-//
-// Discord note: conversation_title sits in text.format on every turn (its rules
-// live there only — Runtime just carries the current Thread title to compare
-// against), so no case needs to model it.
 
 import constants from '../../src/config/constants.js';
-import { ADMIN_NAME, LEGAL_NAME } from '../../src/config/members.js';
+import { ADMIN_NAME } from '../../src/config/members.js';
 
-const { PLATFORM_WA_PERSONAL, PLATFORM_WA_DEDICATED, PLATFORM_DISCORD } = constants;
-// generate_formal_request_pdf names the countersigner from the same constant,
-// so the legal fixture has to carry that name or the dump contradicts itself.
-const LEGAL_USER_NAME = LEGAL_NAME || 'Legal User';
+const { PLATFORM_WA_PERSONAL, PLATFORM_WA_DEDICATED } = constants;
 const ADMIN_FIRST_NAME = (ADMIN_NAME || 'Test Admin').split(/\s+/)[0];
 
 const ACTIVE = {
   isActiveMember: true,
   isAdmin: true,
-  isLegal: false,
   member: { name: ADMIN_NAME, wa: 'admin@c.us', email: 'a@test.it', admin: true },
   taskFileId: 'member_test_admin'
 };
 const ACTIVE_NON_ADMIN = {
   isActiveMember: true,
   isAdmin: false,
-  isLegal: false,
   member: { name: 'Member User', wa: 'member@c.us', email: 'm@test.it' },
   taskFileId: 'member_test_member'
-};
-const ACTIVE_LEGAL = {
-  isActiveMember: true,
-  isAdmin: false,
-  isLegal: true,
-  member: { name: LEGAL_USER_NAME, wa: 'legal@c.us', email: 'l@test.it', legal: true },
-  taskFileId: 'member_test_legal'
 };
 const NON_ACTIVE = {
   isActiveMember: false,
   isAdmin: false,
-  isLegal: false,
   member: null,
   taskFileId: 'wa_3999999999'
 };
@@ -74,11 +57,10 @@ const MOCK_ACTIVE_MEMBERS = [
     wa: '390000000002@c.us'
   },
   {
-    name: LEGAL_USER_NAME,
-    nicks: ['test-legal'],
-    email: 'legal@example.invalid',
-    wa: '390000000003@c.us',
-    legal: true
+    name: 'Other User',
+    nicks: ['test-other'],
+    email: 'other@example.invalid',
+    wa: '390000000003@c.us'
   }
 ];
 
@@ -250,63 +232,6 @@ const CASES = {
       groupParticipants: MOCK_GROUP_PARTICIPANTS
     }
   },
-  12: {
-    label: 'Discord — xAI new thread (placeholder title ".")',
-    deployment: { provider: 'xai', cloudflare: true },
-    ctx: {
-      platform: PLATFORM_DISCORD,
-      isGroup: false,
-      chatId: 'channel123',
-      userName: ADMIN_FIRST_NAME,
-      userIdentity: ACTIVE,
-      threadName: '.',
-      rulesContext: '[STATUTE EXCERPT PLACEHOLDER]',
-      serverEvents: '',
-      availableEmojis: ''
-    }
-  },
-  13: {
-    label: 'Discord — after GemiX replied (thread title set)',
-    ctx: {
-      platform: PLATFORM_DISCORD,
-      isGroup: false,
-      chatId: 'channel123',
-      userName: ADMIN_FIRST_NAME,
-      userIdentity: ACTIVE,
-      threadName: 'Statute question',
-      rulesContext: '[STATUTE EXCERPT PLACEHOLDER]',
-      serverEvents: '',
-      availableEmojis: ''
-    }
-  },
-  14: {
-    label: 'Discord — server events line present',
-    ctx: {
-      platform: PLATFORM_DISCORD,
-      isGroup: false,
-      chatId: 'channel123',
-      userName: ADMIN_FIRST_NAME,
-      userIdentity: ACTIVE,
-      threadName: 'Group discussion',
-      rulesContext: '[STATUTE EXCERPT PLACEHOLDER]',
-      serverEvents: 'No upcoming events.',
-      availableEmojis: ''
-    }
-  },
-  15: {
-    label: 'Discord — guild emojis line present',
-    ctx: {
-      platform: PLATFORM_DISCORD,
-      isGroup: false,
-      chatId: 'channel123',
-      userName: ADMIN_FIRST_NAME,
-      userIdentity: ACTIVE,
-      threadName: 'Emoji test',
-      rulesContext: '[STATUTE EXCERPT PLACEHOLDER]',
-      serverEvents: 'Party - tomorrow',
-      availableEmojis: '<:test:123>'
-    }
-  },
   16: {
     label: 'WA dedicated private — non-admin active (media quota, no phone field)',
     ctx: {
@@ -336,23 +261,6 @@ const CASES = {
       userWorkspace: EMPTY_WORKSPACE
     }
   },
-  // Everyone on Discord is an active member (userIdentifier.js: the server is
-  // private), so the non-active branch is unreachable there — but a non-admin
-  // member is not, and gets the names-only roster.
-  18: {
-    label: 'Discord — non-admin active member (roster names only)',
-    ctx: {
-      platform: PLATFORM_DISCORD,
-      isGroup: false,
-      chatId: 'channel123',
-      userName: 'Member',
-      userIdentity: ACTIVE_NON_ADMIN,
-      threadName: 'Statute question',
-      rulesContext: '[STATUTE EXCERPT PLACEHOLDER]',
-      serverEvents: '',
-      availableEmojis: ''
-    }
-  },
   19: {
     label: 'WA dedicated private — generic provider (baseline media backends)',
     // Same chat as xAI case 6, on a provider with no X search and no video service:
@@ -368,29 +276,9 @@ const CASES = {
       userWorkspace: EMPTY_WORKSPACE
     }
   },
-  // The legal advisor is the second role formatRoleLabel renders. He is not the
-  // admin, so his roster is the one that carries roles rather than identifiers:
-  // this dump shows the label both on the caller and, from the outside, in
-  // <ActiveMembers>. It is a Discord case because that is where
-  // generate_formal_request_pdf lives, and his is the only turn that offers the
-  // legalSignature field.
-  20: {
-    label: 'Discord — legal advisor active caller (countersignature field)',
-    ctx: {
-      platform: PLATFORM_DISCORD,
-      isGroup: false,
-      chatId: 'channel123',
-      userName: LEGAL_USER_NAME,
-      userIdentity: ACTIVE_LEGAL,
-      threadName: 'Statute question',
-      rulesContext: '[STATUTE EXCERPT PLACEHOLDER]',
-      serverEvents: '',
-      availableEmojis: ''
-    }
-  },
-  // The Claude subscription runs the same chats as cases 6/19 and 13 on the
-  // Claude Agent runtime: the baseline provider block plus its reply-channel
-  // and history lines, the conversation as one user message, the tools over MCP.
+  // The Claude subscription runs the same chat as cases 6 and 19 on the Claude
+  // Agent runtime: the baseline provider block plus its reply-channel and history
+  // lines, the conversation as one user message, the tools over MCP.
   21: {
     label: 'WA dedicated private — Claude subscription (Claude Agent runtime)',
     deployment: { provider: 'claude', cloudflare: true },
@@ -401,21 +289,6 @@ const CASES = {
       userName: ADMIN_NAME,
       userIdentity: ACTIVE,
       userWorkspace: EMPTY_WORKSPACE
-    }
-  },
-  22: {
-    label: 'Discord — Claude subscription after GemiX replied (Claude Agent runtime)',
-    deployment: { provider: 'claude', cloudflare: true },
-    ctx: {
-      platform: PLATFORM_DISCORD,
-      isGroup: false,
-      chatId: 'channel123',
-      userName: ADMIN_NAME,
-      userIdentity: ACTIVE,
-      threadName: 'Statute question',
-      rulesContext: '[STATUTE EXCERPT PLACEHOLDER]',
-      serverEvents: '',
-      availableEmojis: ''
     }
   },
   // A listed Minecraft player who is not an active member: the server tools

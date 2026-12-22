@@ -31,7 +31,7 @@ const MAX_EMPTY_OUTPUT_RETRIES = 1;
  * tool list.
  */
 function _createRoundPreparation(ctx, prepared, input) {
-  const { isDiscord, allowVoice, userCtx } = prepared;
+  const { allowVoice, userCtx } = prepared;
   let { staticInstructions, toolsFp } = prepared;
 
   const syncStaticPrefix = () => {
@@ -60,7 +60,7 @@ function _createRoundPreparation(ctx, prepared, input) {
 
     return {
       roundTools: offeredTools(tools, userCtx.loadedTools),
-      responseFormat: buildGemixResponseFormat({ includeTitle: isDiscord, allowVoice })
+      responseFormat: buildGemixResponseFormat({ allowVoice })
     };
   };
 }
@@ -77,7 +77,7 @@ function _parseFinalText(text) {
 /** Run the model/tool loop of one already-admitted turn on a Responses profile. */
 async function runResponsesTurn({ ctx, prepared, turnBudgets, responseCtx }) {
   const { allowVoice, userCtx, workspaceId, input } = prepared;
-  const turnSettings = ctx.settings ? { ...ctx.settings } : null;
+  const turnSettings = { ...ctx.settings };
   const prepareRound = _createRoundPreparation(ctx, prepared, input);
   const showNewMessages = () => {
     const note = takeNewMessagesNote(ctx);
@@ -113,7 +113,7 @@ async function runResponsesTurn({ ctx, prepared, turnBudgets, responseCtx }) {
         requestId: ctx.requestId,
         responseFormat,
         promptCacheKey,
-        reasoningEffort: turnSettings?.effort,
+        reasoningEffort: turnSettings.effort,
         budget: turnBudgetFrom(ctx),
         round: rounds,
         phase: 'work'
@@ -192,7 +192,7 @@ async function runResponsesTurn({ ctx, prepared, turnBudgets, responseCtx }) {
       requestId: ctx.requestId,
       responseFormat,
       promptCacheKey,
-      reasoningEffort: turnSettings?.effort,
+      reasoningEffort: turnSettings.effort,
       budget: turnBudgets.root,
       round: rounds + 1,
       phase: 'wrap_up'

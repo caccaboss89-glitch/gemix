@@ -4,8 +4,7 @@
 // only platform/profile composition, which tools wait to be loaded, access
 // checks and the public exports used by the dispatcher and capability matrix.
 
-import constants from '../config/constants.js';
-import { TOOL, getCapabilities } from '../config/platformCapabilities.js';
+import { PROFILE, TOOL, getCapabilities, resolveProfile } from '../config/platformCapabilities.js';
 import { FEATURE, isFeatureAvailable } from '../features/featureBindings.js';
 import { RUNTIME, resolveProviderProfile } from './providers/providerProfile.js';
 import { isMinecraftEnabled } from '../minecraft/controller.js';
@@ -14,7 +13,6 @@ import {
   buildReadSentMessagesTool,
   buildWhatsAppTool
 } from './tools/deliveryCatalog.js';
-import { buildGenerateFormalRequestPdfTool } from './tools/documentCatalog.js';
 import { buildLoadToolsTool } from './tools/loadingCatalog.js';
 import { TOOL_MINECRAFT_COMMAND, TOOL_PC_POWER, buildMinecraftServerTool } from './tools/minecraftCatalog.js';
 import {
@@ -38,7 +36,6 @@ import { workspaceTools } from './tools/workspaceCatalog.js';
  * @typedef {object} ToolContext
  * @property {boolean} [isActiveMember]
  * @property {boolean} [isAdmin]
- * @property {boolean} [isLegal]
  * @property {boolean} [isMinecraftPlayer]
  * @property {string} platform
  * @property {boolean} [isGroup]
@@ -46,9 +43,8 @@ import { workspaceTools } from './tools/workspaceCatalog.js';
 
 /**
  * Tools whose schemas stay out of a request until the model loads them: the
- * ones most turns never call. Web reading, file reading, the reminders, the
- * formal PDF and bug reports are what a typical turn uses, so they are always
- * offered.
+ * ones most turns never call. Web reading, file reading, the reminders and bug
+ * reports are what a typical turn uses, so they are always offered.
  */
 const DEFERRED_TOOLS = new Set([
   TOOL.LIST_FILES,
@@ -71,27 +67,17 @@ const DEFERRED_TOOLS = new Set([
   TOOL.PC_POWER
 ]);
 
-const SUPPORTED_TOOL_PLATFORMS = new Set([
-  constants.PLATFORM_DISCORD,
-  constants.PLATFORM_WA_DEDICATED,
-  constants.PLATFORM_WA_PERSONAL
-]);
-
 /**
  * Build the exact tool permission boundary of a conversation: every tool the
  * caller may use, deferred ones included. The prompt describes this set; what
  * one Responses round actually sends is offeredTools() of it.
  */
 function getToolsForUser(toolCtx) {
-  if (!toolCtx || !SUPPORTED_TOOL_PLATFORMS.has(toolCtx.platform)) {
-    throw new TypeError('getToolsForUser requires an explicit supported platform.');
-  }
+  const chatProfile = resolveProfile(toolCtx);
   const isActiveMember = Boolean(toolCtx.isActiveMember);
   const isAdmin = Boolean(toolCtx.isAdmin);
-  const isLegal = Boolean(toolCtx.isLegal);
-  const isWhatsApp = constants.isWhatsAppPlatform(toolCtx.platform);
-  const isWhatsAppGroup = isWhatsApp && Boolean(toolCtx.isGroup);
-  const isDiscord = toolCtx.platform === constants.PLATFORM_DISCORD;
+  const isGroup = chatProfile === PROFILE.WA_DEDICATED_GROUP;
+  const isPersonalChat = chatProfile === PROFILE.WA_PERSONAL;
   const profile = resolveProviderProfile();
   const tools = [TOOL_SEARCH_WEB, TOOL_READ_PAGE, TOOL_SEARCH_IMAGE];
 
@@ -99,43 +85,37 @@ function getToolsForUser(toolCtx) {
   // profile. Web and image search above are always GemiX-owned function tools.
   tools.push(...(Array.isArray(profile.nativeTools) ? profile.nativeTools : []));
 
-  // Generation is currently a WhatsApp surface. The image schema is selected
-  // from the bound backend and video is present only where a backend exists.
-  if (isWhatsApp) {
-    const imageTool = buildGenerateImageTool();
-    if (imageTool) tools.push(imageTool);
-    if (isFeatureAvailable(profile, FEATURE.GENERATE_VIDEO)) tools.push(TOOL_GENERATE_VIDEO);
-    tools.push(TOOL_GENERATE_MUSIC);
-  }
+  // The image schema is selected from the bound backend and video is present
+  // only where a backend exists.
+  const imageTool = buildGenerateImageTool();
+  if (imageTool) tools.push(imageTool);
+  if (isFeatureAvailable(profile, FEATURE.GENERATE_VIDEO)) tools.push(TOOL_GENERATE_VIDEO);
+  tools.push(TOOL_GENERATE_MUSIC);
 
-  // The agentic workspace is foundational on every platform, including
-  // Discord; read_file is the universal local-file gateway. The skill library
-  // is not: where the platform does not offer it, no schema may name it.
+  // The agentic workspace is foundational in every chat; read_file is the
+  // universal local-file gateway. The skill library is not: where the context
+  // does not offer it, no schema may name it.
   tools.push(...workspaceTools({ skills: Boolean(getCapabilities(toolCtx).skills) }));
 
-  if (isDiscord) tools.push(buildGenerateFormalRequestPdfTool(isLegal));
   if (isActiveMember) {
-    tools.push(buildEmailTool(isAdmin, isWhatsApp));
+    tools.push(buildEmailTool(isAdmin));
     tools.push(buildWhatsAppTool(isAdmin));
   }
 
-  if (!isDiscord) {
-    const isPersonalChat = toolCtx.platform === constants.PLATFORM_WA_PERSONAL;
-    tools.push(buildScheduleTasksTool(isActiveMember, isAdmin, isWhatsAppGroup, isPersonalChat));
-    tools.push(buildReadMyTasksTool(isWhatsAppGroup, isActiveMember || isAdmin));
-    tools.push(buildRemoveMyTasksTool(isWhatsAppGroup));
-    tools.push(buildManagePreferencesTool(isWhatsAppGroup, isPersonalChat));
-    tools.push(TOOL_TOGGLE_RELEASE_NOTIFY);
-  }
+  tools.push(buildScheduleTasksTool(isActiveMember, isAdmin, isGroup, isPersonalChat));
+  tools.push(buildReadMyTasksTool(isGroup, isActiveMember || isAdmin));
+  tools.push(buildRemoveMyTasksTool(isGroup));
+  tools.push(buildManagePreferencesTool(isGroup, isPersonalChat));
+  tools.push(TOOL_TOGGLE_RELEASE_NOTIFY);
 
-  if (isActiveMember && isWhatsApp) {
+  if (isActiveMember) {
     tools.push(TOOL_READ_MUSIC_STATS);
     tools.push(buildReadSentMessagesTool(isAdmin));
   }
 
   // The Minecraft server belongs to its own player list, not to membership;
   // the PC's power belongs to the admin alone, player or not.
-  if (isWhatsApp && isMinecraftEnabled()) {
+  if (isMinecraftEnabled()) {
     if (toolCtx.isMinecraftPlayer) {
       tools.push(buildMinecraftServerTool(isAdmin));
       tools.push(TOOL_MINECRAFT_COMMAND);

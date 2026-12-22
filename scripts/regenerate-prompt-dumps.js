@@ -32,6 +32,7 @@ import { CASES } from './prompt-dumps/cases.js';
 import { renderCase, renderWorkspaceRuntimeDump, underCaseDeployment } from './prompt-dumps/render.js';
 import {
   ISSUES,
+  validateForbiddenTerms,
   validatePrompt,
   validateResponseFormat,
   validateToolDumpLeaks,
@@ -63,6 +64,7 @@ for (const id of ids) {
     validatePrompt(staticPart, dynamicPart, id);
     validateResponseFormat(dump, id);
     validateToolDumpLeaks(dump, id);
+    validateForbiddenTerms(dump, id);
     console.log(`Wrote ${file}`);
   });
 }

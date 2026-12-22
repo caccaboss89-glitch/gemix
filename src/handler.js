@@ -3,7 +3,7 @@
 // Main message handler.
 //
 // One round of conversation looks like this:
-//   1. Resolve identity / memory (WA) or statute text in prompt (Discord).
+//   1. Resolve identity and memory.
 //   2. Touch the per-conversation workspace activity timestamp.
 //   3. Prepare the turn: static system first (byte-stable for the turn, so the
 //      backend can cache it from the start), then history, the current user
@@ -21,9 +21,8 @@
 //      generators and deliveries remain serial barriers in the model's
 //      original order, until the model returns the final response or the round
 //      budget is reached. The final reply is always structured JSON
-//      (response / nullable attachments, plus conversation_title on every
-//      Discord turn, plus a `voice` flag on WA dedicated) enforced by the
-//      backend's structured output.
+//      (response / nullable attachments, plus a `voice` flag on WA dedicated)
+//      enforced by the backend's structured output.
 //      When `voice:true` (WA dedicated only), `response` is spoken via TTS.
 //   5. Apply the research badge from per-turn GemiX web / native X counters,
 //      then ship the reply back to the platform.
@@ -49,7 +48,7 @@ const log = createLogger('Handler');
  * Main message handler. Takes a normalized context and returns a response object.
  * @param {object} ctx
  * @param {object} [dependencies] Optional maintenance integration dependencies.
- * @returns {Promise<object>} Response { text, voiceBuffer, isVoiceOnly, attachments, modelUsed, discordTitle?, researchFooter?, voiceTranscriptText?, voiceTranscriptChatId?, systemMessage? }
+ * @returns {Promise<object>} Response { text, voiceBuffer, isVoiceOnly, attachments, modelUsed, researchFooter?, voiceTranscriptText?, voiceTranscriptChatId?, systemMessage? }
  */
 async function _handleMessage(ctx, dependencies = {}) {
   // One root deadline for the whole turn. The work phase ends early enough to
@@ -60,7 +59,6 @@ async function _handleMessage(ctx, dependencies = {}) {
   );
   ctx.turnBudget = turnBudgets.work;
   const responseCtx = {
-    discordTitle: '',
     // Accumulated source counts from GemiX web search and provider-native X
     // search, used for the badge appended to the reply.
     researchStats: null
@@ -89,9 +87,7 @@ async function _handleMessage(ctx, dependencies = {}) {
       if (providerReply.notifyAdmin) {
         await notifyAdminDetailed('AI Provider', `${err.kind}: ${err.message}`).catch(() => {});
       }
-      return systemReply(providerReply.text, {
-        discordTitle: responseCtx.discordTitle || ''
-      });
+      return systemReply(providerReply.text);
     }
 
     log.error(`\n❌ [${platformLabel}] HANDLER ERROR:`);
@@ -102,9 +98,7 @@ async function _handleMessage(ctx, dependencies = {}) {
       `${err.message}\n${err.stack || ''}`
     ).catch(() => {});
 
-    return systemReply(FALLBACK_ERROR_PREFIX, {
-      discordTitle: responseCtx.discordTitle || ''
-    });
+    return systemReply(FALLBACK_ERROR_PREFIX);
   } finally {
     // Drop the per-call notification dedup entries, so the next turn on this
     // chat can fire its own intermediate notifications, and release both

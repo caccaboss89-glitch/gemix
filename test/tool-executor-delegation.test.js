@@ -14,13 +14,12 @@ import { MEDIA_TOOL_EXECUTORS } from '../src/tools/executors/media.js';
 import { WORKSPACE_TOOL_EXECUTORS } from '../src/tools/executors/workspace.js';
 import { TASK_TOOL_EXECUTORS } from '../src/tools/executors/tasks.js';
 import { DELIVERY_TOOL_EXECUTORS } from '../src/tools/executors/delivery.js';
-import { DOCUMENT_TOOL_EXECUTORS } from '../src/tools/executors/document.js';
 import { PREFERENCE_TOOL_EXECUTORS } from '../src/tools/executors/preferences.js';
 import { SYSTEM_TOOL_EXECUTORS } from '../src/tools/executors/system.js';
 import { getWorkspaceMetaDir } from '../src/utils/workspaceId.js';
 
 const CHAT_ID = `executor-delegation-${process.pid}`;
-const DISCORD_CTX = { platform: constants.PLATFORM_DISCORD, chatId: CHAT_ID, waJid: CHAT_ID };
+const WA_CTX = { platform: constants.PLATFORM_WA_DEDICATED, chatId: CHAT_ID, waJid: CHAT_ID };
 
 after(() => {
   fs.rmSync(getWorkspaceMetaDir(`user:${CHAT_ID}`), { recursive: true, force: true });
@@ -51,16 +50,16 @@ test('media executor receives arguments and presence context', async () => {
 
 test('workspace executor resolves the conversation workspace', async () => {
   const result = await registered('list_files', WORKSPACE_TOOL_EXECUTORS)({
-    args: { path: 'workspace/' }, userCtx: DISCORD_CTX
+    args: { path: 'workspace/' }, userCtx: WA_CTX
   });
   assert.equal(result.success, true);
   assert.equal(result.path, 'workspace/');
 });
 
-test('task executor receives platform and group arguments', async () => {
+test('task executor receives the group arguments', async () => {
   const result = await registered('read_my_tasks', TASK_TOOL_EXECUTORS)({
     args: { includeGroupTasks: true },
-    userCtx: { ...DISCORD_CTX, isGroup: true, groupId: 'discord-group' }
+    userCtx: { ...WA_CTX, isGroup: false }
   });
   assert.match(result.error, /only in WhatsApp groups/);
   assert.equal(result.status, 'failed');
@@ -76,20 +75,6 @@ test('delivery executor receives membership context', async () => {
     args: {}, userCtx: { isActiveMember: false }, deliveryCtx: {}
   });
   assert.match(result.error, /Only active members/);
-});
-
-test('document executor stages the generated result in the workspace', async () => {
-  const result = await registered('generate_formal_request_pdf', DOCUMENT_TOOL_EXECUTORS)({
-    args: {
-      fullName: 'Mario Rossi',
-      title: 'Verifica delegazione',
-      motivation: 'Test del collegamento al dominio documenti.',
-      requesterSignature: 'Mario Rossi'
-    },
-    userCtx: DISCORD_CTX
-  });
-  assert.equal(result.success, true);
-  assert.match(result.path, /^workspace\/Richiesta_Verifica_delegazione\.pdf$/);
 });
 
 test('preference executor receives the settings identity', async () => {

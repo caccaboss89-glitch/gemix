@@ -46,7 +46,7 @@ import { handleMessage } from '../src/handler.js';
 import { clearLiveMessages, openLiveInbox, recordLiveMessage } from '../src/utils/liveInbox.js';
 import { getWorkspaceMetaDir, getWorkspacePath, resolveWorkspaceId } from '../src/utils/workspaceId.js';
 
-const { PLATFORM_DISCORD, PLATFORM_WA_DEDICATED, PLATFORM_WA_PERSONAL } = constants;
+const { PLATFORM_WA_DEDICATED, PLATFORM_WA_PERSONAL } = constants;
 const UPSTREAM = 'api.anthropic.com';
 const STRUCTURED_OUTPUT_TOOL = 'StructuredOutput';
 const TOOL_SEARCH_TOOL = 'ToolSearch';
@@ -306,7 +306,7 @@ function checkToolUseIds(seen) {
 }
 
 function identity(id, name) {
-  return { isActiveMember: true, isAdmin: true, isLegal: false, member: { name, admin: true }, taskFileId: id };
+  return { isActiveMember: true, isAdmin: true, member: { name, admin: true }, taskFileId: id };
 }
 
 const contexts = [];
@@ -353,19 +353,19 @@ try {
   check(`${historyTurn.label}: GemiX's earlier reply is read as its own`, /briciola/i.test(historyTurn.reply?.text || ''));
   lastRateLimits.push(historyTurn.rateLimit);
 
-  // Discord: three reads in one batch, one of them an image.
-  const discord = chat({
-    platform: PLATFORM_DISCORD, userId: `${RUN_ID}-discord`, chatId: `${RUN_ID}-thread`,
-    userName: 'Check Admin', userIdentity: identity(`${RUN_ID}-discord`, 'Check Admin'),
+  // Dedicated WhatsApp, private: three reads in one batch, one of them an image.
+  const batch = chat({
+    platform: PLATFORM_WA_DEDICATED, userId: `${RUN_ID}-batch`, chatId: `${RUN_ID}-batch@c.us`, waJid: `${RUN_ID}-batch@c.us`,
+    userName: 'Check Admin', userIdentity: identity(`${RUN_ID}-batch`, 'Check Admin'),
     content: 'Read alpha.txt, beta.txt and swatch.png in my workspace, all three in the same step, '
       + 'then tell me the two code words and the colour of the image.'
   });
-  seedWorkspace(discord, {
+  seedWorkspace(batch, {
     'alpha.txt': 'Code word: ZEBRA\n',
     'beta.txt': 'Code word: KIWI\n',
     'swatch.png': solidPng(64, [220, 20, 20])
   });
-  const batchTurn = await sessions.turn('Discord, parallel reads with an image', discord);
+  const batchTurn = await sessions.turn('WA dedicated, parallel reads with an image', batch);
   checkTurn(batchTurn);
   checkToolUseIds(batchTurn);
   check(`${batchTurn.label}: a parallel batch is one round`, batchTurn.batches.some(ids => ids.length >= 2),
@@ -427,7 +427,7 @@ try {
       beforeRound: round => {
         if (round !== 1) return;
         recordLiveMessage(group.liveInboxKey, {
-          userName: 'Bob', senderId: '393339876543@c.us', timestampMs: Date.now(),
+          userName: 'Bob', timestampMs: Date.now(),
           text: 'gemix, nella risposta scrivi anche la parola ANANAS'
         });
       }

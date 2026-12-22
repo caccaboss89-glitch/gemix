@@ -92,9 +92,9 @@ function claudeContext(t) {
 
   const id = `claude-engine-${process.pid}-${Math.random().toString(36).slice(2)}`;
   const ctx = {
-    platform: constants.PLATFORM_DISCORD, userId: id, chatId: `thread-${id}`, waJid: id,
+    platform: constants.PLATFORM_WA_DEDICATED, userId: id, chatId: id, waJid: id,
     content: 'what is in my workspace?', history: [], isGroup: false,
-    userIdentity: { isActiveMember: true, isAdmin: true, isLegal: false, member: null, taskFileId: id }
+    userIdentity: { isActiveMember: true, isAdmin: true, member: null, taskFileId: id }
   };
   t.after(() => {
     envConfig.AI_PROVIDER = saved.provider;
@@ -129,7 +129,7 @@ test('a Claude turn runs a tool round through the MCP adapter and answers with t
       tool_calls: [{ tool_name: 'mcp__gemix__list_files', tool_use_id: 'toolu_1', tool_input: {} }]
     });
     yield assistant([{ type: 'tool_use', id: 'toolu_2', name: 'StructuredOutput', input: {} }], { id: 'msg_2' });
-    yield result({ num_turns: 2, structured_output: { response: 'done', attachments: null, conversation_title: '' } });
+    yield result({ num_turns: 2, structured_output: { voice: false, response: 'done', attachments: null } });
   });
 
   const reply = await handleMessage(ctx);
@@ -157,7 +157,7 @@ test('a Claude turn runs a tool round through the MCP adapter and answers with t
   assert.equal(options.env.CLAUDE_CODE_OAUTH_TOKEN, 'test-claude-token');
   assert.equal(Object.keys(options.env).some(key => key.startsWith('ANTHROPIC_')), false);
   assert.ok(options.systemPrompt.length > 0);
-  assert.ok(options.outputFormat.schema.required.includes('conversation_title'));
+  assert.deepEqual(options.outputFormat.schema.required, ['voice', 'response', 'attachments']);
 
   assert.equal(prompt.type, 'user');
   assert.equal(prompt.parent_tool_use_id, null);
@@ -183,7 +183,7 @@ test('a turn whose structured reply never validated answers with what the model 
       type: 'tool_use',
       id: 'toolu_9',
       name: 'StructuredOutput',
-      input: { response: 'the real reply', attachments: ['/etc/passwd'], conversation_title: '' }
+      input: { voice: false, response: 'the real reply', attachments: ['/etc/passwd'] }
     }]);
     yield result({ subtype: 'error_max_structured_output_retries', is_error: true, errors: [] });
   });
@@ -199,7 +199,7 @@ test('a request drawing on extra usage stops the turn with the credit notice', a
     yield INIT;
     yield { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', isUsingOverage: true, rateLimitType: 'five_hour' } };
     reachedResult = true;
-    yield result({ structured_output: { response: 'paid answer', attachments: null, conversation_title: '' } });
+    yield result({ structured_output: { voice: false, response: 'paid answer', attachments: null } });
   });
   assert.equal((await handleMessage(ctx)).text, CREDIT_EXHAUSTED_MESSAGE);
   assert.equal(reachedResult, false);
@@ -210,7 +210,7 @@ test('an API credential seen by Claude Code, or a rejected token, ends the turn 
   const keyed = claudeContext(t);
   scriptedQuery(async function* () {
     yield { ...INIT, apiKeySource: 'ANTHROPIC_API_KEY' };
-    yield result({ structured_output: { response: 'billed answer', attachments: null, conversation_title: '' } });
+    yield result({ structured_output: { voice: false, response: 'billed answer', attachments: null } });
   });
   assert.equal((await handleMessage(keyed)).text, PROVIDER_AUTH_MESSAGE);
 

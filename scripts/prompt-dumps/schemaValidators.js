@@ -1,4 +1,3 @@
-import constants from '../../src/config/constants.js';
 import { getCapabilities } from '../../src/config/platformCapabilities.js';
 import { PROMPT_VARIANT, resolveProviderProfile } from '../../src/ai/providers/providerProfile.js';
 import { CASES } from './cases.js';
@@ -48,16 +47,6 @@ function validateToolDumpLeaks(dump, caseId) {
   if (Boolean(ctx.userIdentity?.isAdmin) === hasBugReport) {
     ISSUES.push({ caseId, msg: 'bug_report availability does not match administrator status' });
   }
-  // The Discord server and its Statute stay out of a non-active caller's tools too.
-  if (ctx.userIdentity?.isActiveMember === false && /Discord|Statut|Monarca/.test(toolText)) {
-    ISSUES.push({ caseId, msg: 'non-active caller tool schema must not mention the Discord server or its Statute' });
-  }
-  if (toolText.includes('[function] generate_formal_request_pdf')) {
-    const hasLegalSignature = /legalSignature/.test(toolText);
-    if (Boolean(ctx.userIdentity?.isLegal) !== hasLegalSignature) {
-      ISSUES.push({ caseId, msg: 'legalSignature field does not match legal advisor status' });
-    }
-  }
   const notXai = resolveProviderProfile().promptVariant !== PROMPT_VARIANT.XAI;
   if (notXai && containsXaiOnlyMaterial(toolText)) {
     ISSUES.push({ caseId, msg: 'non-xAI provider tool schema leaks xAI-only material' });
@@ -81,10 +70,8 @@ function validateResponseFormat(dump, caseId) {
   const fmt = fmtEnd >= 0 ? dump.slice(fmtStart, fmtEnd) : dump.slice(fmtStart);
   const hasVoice = /voice \(boolean, required\)/.test(fmt);
   const hasSpokenDesc = /natural spoken words/.test(fmt);
-  const hasTitle = /conversation_title \(string, required\)/.test(fmt);
   const ctx = CASES[Number(caseId)]?.ctx;
   const expectsVoice = Boolean(ctx && getCapabilities(ctx).voiceReply);
-  const expectsTitle = ctx?.platform === constants.PLATFORM_DISCORD;
 
   if (expectsVoice) {
     if (!hasVoice) ISSUES.push({ caseId, msg: 'WA dedicated case missing voice schema field' });
@@ -94,11 +81,6 @@ function validateResponseFormat(dump, caseId) {
     if (hasSpokenDesc) {
       ISSUES.push({ caseId, msg: 'non-voice case must not expose spoken-word instructions in response schema' });
     }
-  }
-  if (expectsTitle) {
-    if (!hasTitle) ISSUES.push({ caseId, msg: 'Discord text.format must require conversation_title' });
-  } else if (hasTitle) {
-    ISSUES.push({ caseId, msg: 'non-Discord case must not expose conversation_title schema field' });
   }
   if (!/schema: object additionalProperties=false required=\[[^\]]*response[^\]]*attachments/.test(fmt)) {
     ISSUES.push({ caseId, msg: 'structured reply dump must expose its closed object and required fields' });

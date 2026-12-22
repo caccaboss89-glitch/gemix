@@ -31,12 +31,12 @@ const realFetch = globalThis.fetch;
 // exercise it.
 envConfig.USER_EFFORT_CHOICE = true;
 
-function handlerContext(t, platform = constants.PLATFORM_DISCORD) {
+function handlerContext(t) {
   const id = `handler-${process.pid}-${Math.random().toString(36).slice(2)}`;
   const ctx = {
-    platform, userId: id, chatId: `thread-${id}`, waJid: `${id}@c.us`,
+    platform: constants.PLATFORM_WA_DEDICATED, userId: `${id}@c.us`, chatId: `${id}@c.us`, waJid: `${id}@c.us`,
     content: 'hello', history: [], isGroup: false,
-    userIdentity: { isActiveMember: true, isAdmin: true, isLegal: false, member: null, taskFileId: id }
+    userIdentity: { isActiveMember: true, isAdmin: true, member: null, taskFileId: id }
   };
   t.after(() => fs.rmSync(getWorkspaceMetaDir(resolveWorkspaceId(ctx)), { recursive: true, force: true }));
   return ctx;
@@ -168,28 +168,30 @@ test('a workspace path in the final reply resolves to a real file', async () => 
 });
 
 test('the real handler consumes a structured reply through the provider seam', async () => {
-  const userId = `agent-loop-handler-${process.pid}-${Date.now()}`;
+  const waJid = `agent-loop-handler-${process.pid}-${Date.now()}@c.us`;
   stubStream([MESSAGE_ITEM]);
   _setTransportForTests(fakeTransport());
   try {
-    const result = await handleMessage({
-      platform: constants.PLATFORM_DISCORD,
-      userId,
-      chatId: `thread-${userId}`,
+    const ctx = {
+      platform: constants.PLATFORM_WA_DEDICATED,
+      userId: waJid,
+      chatId: waJid,
+      waJid,
       content: 'hello',
       history: [],
       isGroup: false,
       userIdentity: {
         isActiveMember: true,
         isAdmin: false,
-        isLegal: false,
         member: null,
-        taskFileId: `dc_${userId}`
+        taskFileId: `wa_${waJid}`
       }
-    });
+    };
+    const result = await handleMessage(ctx);
+    assert.equal(ctx.userWorkspace.state, 'ready');
     assert.equal(result.text, 'done');
   } finally {
-    fs.rmSync(getWorkspaceMetaDir(`user:thread-${userId}`), { recursive: true, force: true });
+    fs.rmSync(getWorkspaceMetaDir(`user:${waJid}`), { recursive: true, force: true });
   }
 });
 
@@ -206,11 +208,10 @@ test('handler maintenance awaits subscription persistence before returning', asy
       await Promise.resolve();
       order.push('persisted');
       return { success: true };
-    },
-    async sendWhatsAppDirect() { order.push('mirrored'); }
+    }
   } });
   order.push('returned');
-  assert.deepEqual(order, ['persisted', 'mirrored', 'returned']);
+  assert.deepEqual(order, ['persisted', 'returned']);
   assert.match(result.text, /aggiornamento/);
 });
 
@@ -282,7 +283,7 @@ test('handler never dispatches an unfinished function call from a partial stream
 });
 
 test('manage_preferences changes the next turn, while all rounds retain admitted settings', async t => {
-  const ctx = handlerContext(t, constants.PLATFORM_WA_DEDICATED);
+  const ctx = handlerContext(t);
   const settingsId = resolveSettingsFileId(ctx, ctx.userIdentity);
   t.after(() => fs.rmSync(path.join(constants.DATA_DIR, 'memories', `${settingsId}.json`), { force: true }));
   const efforts = resolveProviderProfile().supportedEfforts;
@@ -312,7 +313,7 @@ test('manage_preferences changes the next turn, while all rounds retain admitted
 });
 
 test('a deferred tool reaches the rounds after load_tools, with the static prefix unchanged', async t => {
-  const ctx = handlerContext(t, constants.PLATFORM_WA_DEDICATED);
+  const ctx = handlerContext(t);
   const rounds = [];
   _setTransportForTests({ async createResponse({ body }) {
     rounds.push({ tools: body.tools.map(tool => tool.name), prefix: JSON.stringify(body.input[0]) });

@@ -5,20 +5,13 @@
 //
 // Main brain (GemiX): fixed schema on every round — `response` plus nullable
 // `attachments` (semantically optional, structurally required for strict JSON
-// Schema and a stable cached prefix), plus `conversation_title` on every Discord turn
-// (required key, empty string = keep the current title), and a leading `voice`
-// boolean on WA dedicated only. The schema rides on the same HTTP call as tools
-// (no extra round). The same portable strict schema is used by every provider.
-//
-// conversation_title is deliberately in the schema on EVERY Discord turn, not
-// just the first: a schema that changes shape between turns invalidates the
-// stable request prefix. `required` only means the key must be present —
-// "" is a valid value and parseStructuredReply reads it as "no rename".
+// Schema and a stable cached prefix), plus a leading `voice` boolean on WA
+// dedicated only. The schema rides on the same HTTP call as tools (no extra
+// round). The same portable strict schema is used by every provider.
 //
 import constants from '../config/constants.js';
 
 const MAX_REPLY_ATTACHMENTS = 10;
-const MAX_CONVERSATION_TITLE_CHARS = 80;
 const ATTACHMENT_PATH_RE = new RegExp(constants.AGENT_ATTACHMENT_PATH_PATTERN);
 
 // Which markup actually renders is stated once, in the "This chat" section of
@@ -46,26 +39,16 @@ function _attachmentsFieldDesc() {
     + 'Never use any other file syntax.';
 }
 
-// Discord, every turn. Non-empty renames the thread, "" leaves it alone.
-const TITLE_FIELD_DESC =
-  'Thread topic title (user\'s language, no emoji, max ~80 chars). '
-  + 'Leave it EMPTY ("") to keep the current one — that is the normal case. '
-  + 'Only fill it when the current Thread title (see Runtime) is a placeholder '
-  + '(e.g. ".", one letter) or the conversation has moved to a different topic.';
-
 /**
  * Build the fixed main-brain text.format schema for the current round:
- * `response` + nullable `attachments` (required key), plus `conversation_title`
- * (required key) on Discord, plus a leading `voice` boolean on WA dedicated
- * (decides voice vs text for the current-chat reply).
+ * `response` + nullable `attachments` (required key), plus a leading `voice`
+ * boolean on WA dedicated (decides voice vs text for the current-chat reply).
  *
  * @param {object} opts
- * @param {boolean} [opts.includeTitle] - Discord: include the required
- *   conversation_title key. Must be the same on every turn of a conversation.
  * @param {boolean} [opts.allowVoice] - WA dedicated: expose the `voice` flag.
  * @returns {object}
  */
-function buildGemixResponseFormat({ includeTitle = false, allowVoice = false } = {}) {
+function buildGemixResponseFormat({ allowVoice = false } = {}) {
   const properties = {};
   const required = [];
 
@@ -92,15 +75,6 @@ function buildGemixResponseFormat({ includeTitle = false, allowVoice = false } =
     description: _attachmentsFieldDesc()
   };
   required.push('attachments');
-
-  if (includeTitle) {
-    properties.conversation_title = {
-      type: 'string',
-      maxLength: MAX_CONVERSATION_TITLE_CHARS,
-      description: TITLE_FIELD_DESC
-    };
-    required.push('conversation_title');
-  }
 
   return {
     type: 'json_schema',
@@ -232,10 +206,10 @@ function _salvageTruncatedVoice(candidate) {
  * through to being treated as plain text.
  *
  * @param {string} raw - Assistant message content.
- * @returns {{ structured: boolean, text: string, title: string|null, attachments: string[], voice: boolean }}
+ * @returns {{ structured: boolean, text: string, attachments: string[], voice: boolean }}
  */
 function parseStructuredReply(raw) {
-  const fallback = { structured: false, text: typeof raw === 'string' ? raw : '', title: null, attachments: [], voice: false };
+  const fallback = { structured: false, text: typeof raw === 'string' ? raw : '', attachments: [], voice: false };
   if (typeof raw !== 'string' || !raw.trim()) return fallback;
 
   let candidate = raw.trim();
@@ -278,7 +252,6 @@ function parseStructuredReply(raw) {
     return {
       structured: true,
       text: trailingSalvaged,
-      title: null,
       attachments: [],
       voice: _salvageTruncatedVoice(trailingCandidate)
     };
@@ -287,11 +260,10 @@ function parseStructuredReply(raw) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     const salvaged = _salvageTruncatedResponse(candidate);
     if (salvaged.trim()) {
-      // attachments/title are dropped: a cut-off object cannot be trusted for them.
+      // attachments are dropped: a cut-off object cannot be trusted for them.
       return {
         structured: true,
         text: salvaged,
-        title: null,
         attachments: [],
         voice: _salvageTruncatedVoice(candidate)
       };
@@ -307,7 +279,7 @@ function parseStructuredReply(raw) {
  * schema itself hands it over.
  *
  * @param {object} parsed
- * @returns {{ structured: true, text: string, title: string|null, attachments: string[], voice: boolean }|null}
+ * @returns {{ structured: true, text: string, attachments: string[], voice: boolean }|null}
  *   null when the object lacks the schema's required `response`
  */
 function readStructuredReply(parsed) {
@@ -317,9 +289,6 @@ function readStructuredReply(parsed) {
   if (!parsed || typeof parsed !== 'object' || typeof parsed.response !== 'string') return null;
 
   const text = parsed.response;
-  const title = typeof parsed.conversation_title === 'string' && parsed.conversation_title.trim()
-    ? parsed.conversation_title.trim().slice(0, MAX_CONVERSATION_TITLE_CHARS)
-    : null;
   const attachments = Array.isArray(parsed.attachments)
     ? parsed.attachments
       .filter(a => typeof a === 'string' && ATTACHMENT_PATH_RE.test(a.trim()))
@@ -329,7 +298,7 @@ function readStructuredReply(parsed) {
   // attachments: null or [] both mean there is nothing to send.
   const voice = parsed.voice === true;
 
-  return { structured: true, text, title, attachments, voice };
+  return { structured: true, text, attachments, voice };
 }
 
 export {
