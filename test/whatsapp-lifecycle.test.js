@@ -231,6 +231,34 @@ test('a ready WhatsApp client whose page loses the connection is not ready until
   assert.deepEqual(failures, []);
 });
 
+test('a ready WhatsApp client whose page was reloaded is not ready until whatsapp-web.js is back in it', async t => {
+  const { client, failures } = start(t, async () => {});
+  await setImmediate();
+  client.emit('ready');
+  // The page answers through the context it has now, as a browser does.
+  let page = { WWebJS: {} };
+  client.pupPage.evaluate = async check => new Function('globalThis', `return (${check})()`)(page);
+  const round = async () => {
+    t.mock.timers.tick(60_000);
+    await setImmediate();
+  };
+  await round();
+  assert.equal(whatsAppClientStatus(client), 'ready');
+  page = {};
+  await round();
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+  client.emit('qr', 'test-qr');
+  assert.equal(whatsAppClientStatus(client), 'linking');
+  page = { WWebJS: {} };
+  client.emit('ready');
+  assert.equal(whatsAppClientStatus(client), 'ready');
+  await round();
+  assert.equal(whatsAppClientStatus(client), 'ready');
+  client.emit('qr', 'test-qr');
+  assert.equal(whatsAppClientStatus(client), 'linking');
+  assert.deepEqual(failures, []);
+});
+
 test('a WhatsApp client that failed is never ready again', async t => {
   const { client, failures } = start(t, async () => {});
   await setImmediate();

@@ -5,6 +5,7 @@
 // not been for a while and when it is again. Being asked from outside, a GemiX
 // that is dead, stuck or restarting for ever tells it by not answering.
 
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
@@ -60,13 +61,16 @@ function createHealthProbe({ url, secret, timeoutMs }) {
 }
 
 /**
- * Private messages to the owner, over HTTP: they need no gateway.
+ * Private messages to the owner, over HTTP: they need no gateway. The nonce makes
+ * Discord post once a message that `rest` sends again after losing the answer.
  * @returns {(text: string) => Promise<void>} rejects when Discord does not take the message
  */
 function createOwnerNotifier({ rest, ownerId }) {
   return async function notify(text) {
     const { id } = await rest.post(Routes.userChannels(), { body: { recipient_id: ownerId } });
-    await rest.post(Routes.channelMessages(id), { body: { content: text } });
+    await rest.post(Routes.channelMessages(id), {
+      body: { content: text, nonce: randomBytes(12).toString('hex'), enforce_nonce: true }
+    });
   };
 }
 

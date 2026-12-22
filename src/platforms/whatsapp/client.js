@@ -125,6 +125,8 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
   let readyWatchdog = null;
   // The last connection state WhatsApp Web reported since the client was ready, if any.
   let connectionState = null;
+  // Set when the page of a ready client is found without whatsapp-web.js in it.
+  let hooksLost = false;
 
   const clearReconnectTimer = () => {
     if (reconnectTimer) {
@@ -156,6 +158,9 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
    * detaches, produces no event at all: the client keeps its cached `info`,
    * reports ready, and silently stops receiving messages until the process is
    * restarted by hand. This is the only thing that notices.
+   *
+   * A page that WhatsApp Web reloads answers too, but has lost whatsapp-web.js
+   * until its next `ready`: each round records it for whatsAppClientStatus.
    */
   const startLivenessMonitor = () => {
     clearLivenessTimer();
@@ -178,7 +183,12 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
       }
       livenessCheckInFlight = true;
       try {
-        await withPromiseTimeout(client.pupPage.evaluate(() => true), PROTOCOL_TIMEOUT_MS, 'WhatsApp liveness check');
+        const hooked = await withPromiseTimeout(
+          client.pupPage.evaluate(() => typeof globalThis.WWebJS !== 'undefined'),
+          PROTOCOL_TIMEOUT_MS,
+          'WhatsApp liveness check'
+        );
+        if (!hooked) hooksLost = true;
       } catch (err) {
         if (!shuttingDown) requestFatalRecovery('WhatsApp Web page unresponsive', err);
       } finally {
@@ -257,6 +267,7 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
     clearReconnectTimer();
     startLivenessMonitor();
     connectionState = null;
+    hooksLost = false;
     initializeInProgress = false;
     reconnectAttempts = 0;
     waitingForQr = false;
@@ -374,9 +385,9 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
     return shutdownPromise;
   });
   statusByClient.set(client, () => {
+    if (waitingForQr) return 'linking';
     const connected = !connectionState || connectionState === WAState.CONNECTED;
-    if (livenessTimer && connected) return 'ready';
-    return waitingForQr ? 'linking' : 'connecting';
+    return livenessTimer && !hooksLost && connected ? 'ready' : 'connecting';
   });
 
   void initializeClient();

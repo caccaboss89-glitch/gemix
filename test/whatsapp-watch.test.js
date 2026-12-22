@@ -318,6 +318,7 @@ test('GemiX is asked where its internal server listens', () => {
 });
 
 test('a message to the owner opens the private channel and writes in it, or rejects', async () => {
+  const nonces = [];
   for (const failing of [0, 1, 2]) {
     const calls = [];
     const rest = {
@@ -330,11 +331,16 @@ test('a message to the owner opens the private channel and writes in it, or reje
     const sent = createOwnerNotifier({ rest, ownerId: OWNER })(BACK_TEXT);
     if (failing) await assert.rejects(sent, /Cannot send messages/);
     else await sent;
+    const nonce = calls[1]?.[1].body.nonce;
     assert.deepEqual(calls, [
       [Routes.userChannels(), { body: { recipient_id: OWNER } }],
-      [Routes.channelMessages(CHANNEL), { body: { content: BACK_TEXT } }]
+      [Routes.channelMessages(CHANNEL), { body: { content: BACK_TEXT, nonce, enforce_nonce: true } }]
     ].slice(0, failing || 2));
+    if (calls[1]) nonces.push(nonce);
   }
+  // Discord takes 25 characters at most, and drops a message whose nonce it has just seen.
+  assert.equal(new Set(nonces).size, 2);
+  for (const nonce of nonces) assert.match(nonce, /^[0-9a-f]{24}$/);
 });
 
 test('the state survives in its file, whose folder may not exist yet', async () => {
