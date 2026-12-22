@@ -1,4 +1,3 @@
-import constants from '../../config/constants.js';
 import { participantPhoneDigits, pickCaptionMessage, specialMessageText } from './messageText.js';
 import { resolveChatWorkspaceId } from '../../utils/workspaceId.js';
 import { ingressWaMessageMedia } from '../../utils/incomingMediaIngress.js';
@@ -131,7 +130,7 @@ async function buildIncomingContentPartsFromMessages(
   userId,
   isGroup = false,
   senderName = 'Unknown',
-  platform = constants.PLATFORM_WA_DEDICATED,
+  platform,
   recentMessageIds = null,
   options = {}
 ) {

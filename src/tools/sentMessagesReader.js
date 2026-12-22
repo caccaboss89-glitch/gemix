@@ -19,7 +19,7 @@ import { resolveVipByName, findVipByWa, findVipByEmail  } from '../config/vips.j
 import { normalizePhoneToJid  } from './whatsappSender.js';
 import constants from '../config/constants.js';
 import { readSentRecords } from '../utils/sentMessagesStore.js';
-import { presentSentMessages, projectionStorageName } from './sentMessagesPresentation.js';
+import { presentSentMessages } from './sentMessagesPresentation.js';
 
 function _phoneDigits(value) {
   return String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -164,4 +164,4 @@ async function readSentMessages(args, userCtx) {
   return presentSentMessages(matched.slice().reverse(), { senderKey, userCtx, channelLabel });
 }
 
-export { readSentMessages, projectionStorageName as _projectionStorageName };
+export { readSentMessages };

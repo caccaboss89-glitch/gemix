@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { _projectionStorageName } from '../src/tools/sentMessagesReader.js';
+import { projectionStorageName } from '../src/tools/sentMessagesPresentation.js';
 
 test('sent-message projection names are stable and isolate equal display names', () => {
-  const first = _projectionStorageName(
+  const first = projectionStorageName(
     { id: 'message-a' },
     { originalName: 'report.pdf', storedFile: 'one_report.pdf' }
   );
-  const repeated = _projectionStorageName(
+  const repeated = projectionStorageName(
     { id: 'message-a' },
     { originalName: 'report.pdf', storedFile: 'one_report.pdf' }
   );
-  const second = _projectionStorageName(
+  const second = projectionStorageName(
     { id: 'message-b' },
     { originalName: 'report.pdf', storedFile: 'two_report.pdf' }
   );
@@ -24,7 +24,7 @@ test('sent-message projection names are stable and isolate equal display names',
 
 test('legacy records remain isolated by their retained storage token', () => {
   assert.notEqual(
-    _projectionStorageName({}, { originalName: 'same.txt', storedFile: 'old-a_same.txt' }),
-    _projectionStorageName({}, { originalName: 'same.txt', storedFile: 'old-b_same.txt' })
+    projectionStorageName({}, { originalName: 'same.txt', storedFile: 'old-a_same.txt' }),
+    projectionStorageName({}, { originalName: 'same.txt', storedFile: 'old-b_same.txt' })
   );
 });

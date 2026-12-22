@@ -136,7 +136,6 @@ async function prepareTurn(ctx, ui) {
     userId: ctx.userId,
     userName: ctx.userName,
     waJid: ctx.waJid || (ui.vip ? ui.vip.wa : null),
-    email: ui.vip ? ui.vip.email : null,
     isGroup: ctx.isGroup,
     groupId: ctx.groupId,
     chatId: ctx.chatId || null,

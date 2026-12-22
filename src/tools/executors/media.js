@@ -9,6 +9,10 @@ import { stageToolOutputsBatch } from '../workspace/toolOutput.js';
 import { resolveWorkspaceId } from '../../utils/workspaceId.js';
 import { runAccessoryEffect } from '../../utils/accessoryEffect.js';
 import { createLogger } from '../../utils/logger.js';
+import {
+  IMAGE_GENERATION_PROGRESS_PREFIX,
+  VIDEO_GENERATION_PROGRESS_PREFIX
+} from '../../config/systemMessages.js';
 
 const log = createLogger('MediaExecutors');
 
@@ -17,7 +21,7 @@ async function _generateImage({ args, userCtx }) {
     await runAccessoryEffect(
       () => userCtx.sendIntermediateNotification(
         'image_gen',
-        '🎨 Sto generando l\'immagine, attendi un attimo...'
+        `${IMAGE_GENERATION_PROGRESS_PREFIX}, attendi un attimo...`
       ),
       { label: 'Image progress notification', log }
     );
@@ -30,7 +34,7 @@ async function _generateVideo({ args, userCtx }) {
     await runAccessoryEffect(
       () => userCtx.sendIntermediateNotification(
         'video_gen',
-        '🎬 Sto generando il video (può richiedere qualche minuto), attendi un attimo...'
+        `${VIDEO_GENERATION_PROGRESS_PREFIX} (può richiedere qualche minuto), attendi un attimo...`
       ),
       { label: 'Video progress notification', log }
     );

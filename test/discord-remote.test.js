@@ -393,7 +393,7 @@ test('stato tells the server\'s state, who is online and the address', async () 
   assert.deepEqual(await answer('stato', { status }), ['Il PC è acceso. Il server Minecraft è acceso.']);
 });
 
-test('server-accendi starts as the admin, names nobody and listens to the phases', async (t) => {
+test('server-accendi starts as the admin, with no requester, a phase listener and a live signal, on or off', async (t) => {
   const saved = envConfig.MINECRAFT_ENABLED;
   t.after(() => { envConfig.MINECRAFT_ENABLED = saved; });
   for (const enabled of [true, false]) {

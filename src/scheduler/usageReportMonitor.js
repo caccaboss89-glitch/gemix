@@ -194,7 +194,7 @@ function _deleteRotatedGemixLogs(logDir) {
  * the next tick; a failed delete is logged and does not trigger another report.
  * @returns {Promise<boolean>} true when the report was sent.
  */
-async function checkUsageReport(waClient, opts = {}) {
+async function checkUsageReport(waClient) {
   if (!waClient) return false;
   const before = new Date().toISOString().slice(0, 10);
   if (before.slice(8) !== '01') return false;
@@ -204,9 +204,8 @@ async function checkUsageReport(waClient, opts = {}) {
   const admin = VIPS.find(vip => vip.admin);
   if (!admin?.wa) return false;
 
-  const logDir = opts.logDir || PM2_LOG_DIR;
   const since = _addDays(before, -REPORT_WINDOW_DAYS);
-  const report = collectUsageReport(logDir, { since, before });
+  const report = collectUsageReport(PM2_LOG_DIR, { since, before });
   if (!report) {
     log.warn(`No GemiX usage lines in the logs for ${since} - ${before}; no report sent.`);
     await updateSystemState('usageReport', current => ({ ...current, lastSentMonth: month }));
@@ -224,7 +223,7 @@ async function checkUsageReport(waClient, opts = {}) {
   });
 
   try {
-    const removed = _deleteRotatedGemixLogs(logDir);
+    const removed = _deleteRotatedGemixLogs(PM2_LOG_DIR);
     log.info(`Monthly usage report sent; deleted ${removed} rotated GemiX log file(s).`);
   } catch (err) {
     log.error(`Usage report sent, but deleting the rotated GemiX logs failed: ${err.message}`);
@@ -234,9 +233,6 @@ async function checkUsageReport(waClient, opts = {}) {
 }
 
 export {
-  PM2_LOG_DIR,
-  REPORT_DIR,
-  REPORT_WINDOW_DAYS,
   checkUsageReport,
   collectUsageReport,
   renderUsageChartPng,

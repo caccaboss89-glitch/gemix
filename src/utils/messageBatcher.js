@@ -26,7 +26,9 @@ const _batches = new Map();
  * or MAX_WAIT_MS elapses, whichever comes first.
  *
  * @param {string} key         Unique chat key (e.g. "wa_dedicated:<chatId>")
- * @param {object} entry       { ctx, contentParts } - raw pieces that the caller will merge
+ * @param {object} entry       One message as its adapter queued it: { msg, chat, userName, phoneJid,
+ *   userIdentity, messageKey }, plus senderJid and isGroup on the dedicated account. The entry that
+ *   opens a batch also carries its lockLease and stopLockRenew (see utils/batchIngress.js).
  * @param {Function} handler   async (mergedEntries: Array) => void - called with all entries.
  *   Only the first push for a key registers its handler; a handler passed on a
  *   later push into the same open batch is ignored.

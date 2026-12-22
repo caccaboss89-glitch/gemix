@@ -35,11 +35,9 @@ const log = createLogger('TempFileServer');
 
 // Configuration (GEMIX_TEMP_FILE_PORT is required — env.js fails fast if unset).
 const PORT = envConfig.GEMIX_TEMP_FILE_PORT;
-// Default TTL kept for backward compatibility (existing fallback callers
-// did not pass ttlMs). Equivalent to constants.TUNNEL_TOKEN_TTL_TEMP_MS.
-const DEFAULT_EXPIRATION_MS = constants.TUNNEL_TOKEN_TTL_TEMP_MS;
-// Cleanup runs every 5 minutes regardless of TTL kind: a 24h token still
-// needs deletion soon after its window closes.
+// How long a download link stays valid.
+const LINK_TTL_MS = constants.TUNNEL_TOKEN_TTL_TEMP_MS;
+// How often expired links and leftover files are swept.
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 // Absolute path to temp directory under the repo root (see .tempfiles/).
 // Using an absolute path ensures consistency regardless of how the process
@@ -67,11 +65,11 @@ function _isUnderTempDir(filePath) {
   return absPath === tempDir || absPath.startsWith(tempDir + path.sep.toLowerCase());
 }
 
-function _expireEntry(token, { unlinkTempFile = true } = {}) {
+function _expireEntry(token) {
   const entry = fileRegistry.get(token);
   if (!entry) return false;
   fileRegistry.delete(token);
-  if (unlinkTempFile && _isUnderTempDir(entry.filePath)) {
+  if (_isUnderTempDir(entry.filePath)) {
     try { fs.unlinkSync(entry.filePath); }
     catch (err) {
       if (err.code !== 'ENOENT') log.warn(`Failed to delete expired file: ${err.message}`);
@@ -174,17 +172,11 @@ function _detectDisposition(mimetype) {
  * Register a file for temporary public hosting via the tunnel.
  *
  * @param {string} filePath - Absolute path to a file under constants.DATA_DIR or TEMP_DIR.
- * @param {string} originalName - Filename to expose in the URL and Content-Disposition.
- * @param {object} [opts]
- * @param {number} [opts.ttlMs] - Override default TTL (default
- *   constants.TUNNEL_TOKEN_TTL_TEMP_MS = 1h). Pass constants.TUNNEL_TOKEN_TTL_HISTORY_MS for files
- *   from chat history that may be re-fetched across multiple turns.
- * @param {string} [opts.mimetype] - Override auto-detected MIME (rare; the
- *   default detection from extension is usually correct).
- * @param {'inline'|'attachment'} [opts.disposition] - Override Content-Disposition.
+ * @param {string} originalName - Filename to expose in the URL and Content-Disposition;
+ *   its extension decides the MIME type.
  * @returns {{token: string, url: string, expiresAt: number, expiresInMinutes: number, mimetype: string}}
  */
-function registerTempFile(filePath, originalName, opts = {}) {
+function registerTempFile(filePath, originalName) {
   try {
     if (!fs.existsSync(filePath)) {
       throw new Error(`File not found: ${filePath}`);
@@ -198,17 +190,13 @@ function registerTempFile(filePath, originalName, opts = {}) {
       throw new Error('Cannot register directory as temp file');
     }
 
-    const ttlMs = Number.isFinite(opts.ttlMs) && opts.ttlMs > 0
-      ? opts.ttlMs
-      : DEFAULT_EXPIRATION_MS;
-
     const finalName = originalName ? path.basename(originalName) : path.basename(filePath);
-    const mimetype = opts.mimetype || _detectMime(finalName);
-    const disposition = opts.disposition || _detectDisposition(mimetype);
+    const mimetype = _detectMime(finalName);
+    const disposition = _detectDisposition(mimetype);
 
     const token = generateToken();
-    const expiresAt = Date.now() + ttlMs;
-    const expiresInMinutes = Math.round(ttlMs / 60000);
+    const expiresAt = Date.now() + LINK_TTL_MS;
+    const expiresInMinutes = Math.round(LINK_TTL_MS / 60000);
 
     fileRegistry.set(token, {
       token,
@@ -250,10 +238,10 @@ function registerTempFile(filePath, originalName, opts = {}) {
  *      also unlink it from disk; files anywhere else (constants.DATA_DIR/users/.../history,
  *      ...) are left intact because their lifecycle is owned by the history
  *      pruner / project sweeper, not us.
- *   2. Sweep TEMP_DIR for orphan files older than the longest possible TTL
- *      (history TTL - strictly an upper bound). This catches buffers that
- *      were written to disk but never registered or whose registry entry
- *      crashed before insertion.
+ *   2. Sweep TEMP_DIR for orphan files older than
+ *      TUNNEL_TOKEN_TTL_HISTORY_MS, far past any link's lifetime. This
+ *      catches buffers that were written to disk but never registered or
+ *      whose registry entry crashed before insertion.
  */
 function cleanupExpiredFiles() {
   const now = Date.now();
@@ -318,7 +306,7 @@ function startTempFileServer(options = {}) {
     fs.mkdirSync(TEMP_DIR, { recursive: true });
   }
 
-  const server = (options.createServer || http.createServer)((req, res) => {
+  const server = http.createServer((req, res) => {
     try {
       // Only handle GET requests to /temp/...
       if (req.method !== 'GET') {
@@ -417,7 +405,7 @@ function startTempFileServer(options = {}) {
 
   _server = server;
   const listenPort = options.port ?? PORT;
-  const listenHost = options.host || '127.0.0.1';
+  const listenHost = '127.0.0.1';
   _startPromise = new Promise((resolve, reject) => {
     const reset = () => {
       if (_server === server) _server = null;

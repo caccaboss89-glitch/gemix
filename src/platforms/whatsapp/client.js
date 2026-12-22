@@ -252,9 +252,8 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
   // Signed in, so the phone is linked. Hooking into the page can still hang
   // for good: Puppeteer waits, with no timeout, for a script context in every
   // frame that started loading, and nothing reports it, so a shorter watchdog
-  // takes over. A
-  // client that is ready already (its liveness monitor runs) signs in again
-  // on a later sync and reports ready right after.
+  // takes over. A client that is ready already (its liveness monitor runs)
+  // signs in again on a later sync and reports ready right after.
   client.on('authenticated', () => {
     if (shuttingDown || fatalReported || livenessTimer) return;
     waitingForQr = false;

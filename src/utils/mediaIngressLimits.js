@@ -61,5 +61,3 @@ export {
   isVideoOverDurationLimit,
   resolveMediaDurationSec
 };
-
-export const { MAX_AUDIO_DURATION_S, MAX_VIDEO_DURATION_S } = constants;

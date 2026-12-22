@@ -174,7 +174,6 @@ function quotaResultFields(quota) {
 
 export {
   ATOMIC_WRITE_SCRIPT,
-  ROLLBACK_WRITE_SCRIPT,
   commitWorkspaceText,
   quotaResultFields,
   runWorkspaceMutation

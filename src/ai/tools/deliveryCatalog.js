@@ -74,7 +74,7 @@ function buildEmailTool(isAdmin) {
         type: 'string',
         minLength: 1,
         description: 'HTML body (no markdown), rendered as real HTML by the mail client — inline CSS styling, tables and colors are supported. '
-          + 'To show an image INSIDE the body, list it in attachments[] and reference it as &lt;img src="cid:FILENAME"&gt; with its exact filename; '
+          + 'To show an image INSIDE the body, list it in attachments[] and reference it as <img src="cid:FILENAME"> with its exact filename; '
           + 'files not referenced this way are sent as normal attachments.'
       },
       recipient: {

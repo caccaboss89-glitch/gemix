@@ -129,7 +129,7 @@ async function formatWhatsAppQuotedLevel(quoted, opts = {}) {
  * @param {string} historyStorageId
  * @param {Set<string>} recentMessageIds
  * @param {boolean} [isGroup=false]
- * @param {{ maxChainDepth?: number, includeQuotedMedia?: boolean,
+ * @param {{ includeQuotedMedia?: boolean,
  *   workspaceId?: string|null, imagesInlined?: number,
  *   lidCtx?: {phones: Set<string>, cache: Map<string, string|null>} }} [options]
  */
@@ -142,7 +142,6 @@ async function processWhatsAppQuotedReply(
 ) {
   if (!msg?.hasQuotedMsg) return { prefix: '', mediaParts: [] };
 
-  const maxChainDepth = options.maxChainDepth ?? MAX_REPLY_CHAIN_DEPTH;
   const includeQuotedMedia = options.includeQuotedMedia !== false;
   const lidCtx = options.lidCtx || { phones: new Set(), cache: new Map() };
 
@@ -154,7 +153,7 @@ async function processWhatsAppQuotedReply(
     if (startKey) visited.add(startKey);
 
     let current = msg;
-    for (let depth = 0; depth < maxChainDepth; depth++) {
+    for (let depth = 0; depth < MAX_REPLY_CHAIN_DEPTH; depth++) {
       if (!current?.hasQuotedMsg) break;
 
       let quoted;
@@ -203,7 +202,7 @@ async function processWhatsAppQuotedReply(
       .map((l) => l.prefix)
       .join('');
     // Depth cap hit while older hops still exist
-    if (levels.length >= maxChainDepth && current?.hasQuotedMsg) {
+    if (levels.length >= MAX_REPLY_CHAIN_DEPTH && current?.hasQuotedMsg) {
       prefix = `${REPLY_CHAIN_TRUNCATED_PREFIX}${prefix}`;
     }
 

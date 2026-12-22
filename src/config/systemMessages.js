@@ -45,7 +45,7 @@ const MAINTENANCE_PREFIX = '🌙 GemiX è temporaneamente in manutenzione';
 // -- Release-notify subscription confirmations -----------------------------
 
 /**
- * Sent by handler.js when a user subscribes to release notifications during maintenance.
+ * Sent by turnMaintenance.js when a user subscribes to release notifications during maintenance.
  */
 const RELEASE_NOTIFY_ENABLED_PREFIX = '🔔 Le notifiche degli aggiornamenti di GemiX sono state attivate.';
 const RELEASE_NOTIFY_ALREADY_PREFIX = 'ℹ️ Le notifiche degli aggiornamenti di GemiX sono già attive.';

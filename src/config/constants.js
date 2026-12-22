@@ -132,8 +132,9 @@ export default {
   SANDBOX_MAX_CONTAINERS: 4,
   SANDBOX_IDLE_TTL_MS: 15 * 60 * 1000,
 
-  // Public temp file URLs (tempFileServer + Caddy) - token TTLs for the
-  // temporary download links sent to USERS when a file is too large to attach.
+  // Public temp file URLs (tempFileServer + Caddy): the temporary download links
+  // sent to USERS when a file is too large to attach. TEMP is how long a link
+  // stays valid, HISTORY the age at which a file left in .tempfiles/ is swept.
   // Nothing on this path ever reaches the model: files the model sees are
   // inline base64 or paths it opens with read_file.
   TUNNEL_TOKEN_TTL_HISTORY_MS: 24 * 60 * 60 * 1000,

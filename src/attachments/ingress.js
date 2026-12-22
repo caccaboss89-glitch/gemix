@@ -15,7 +15,7 @@
 //
 // No file is uploaded anywhere to reach the model: the image travels as base64
 // in the request, and everything else never leaves the host. Nothing here
-// produces a public URL, which is what retires tmpfile.link from the model path.
+// produces a public URL.
 //
 // The tag and the file are one thing: whatever this returns as a tag has been
 // materialized under `attachments/`, or is marked `(expired)` because it could
@@ -28,8 +28,6 @@ import constants from '../config/constants.js';
 import {
   mediaFamilyFor,
   IMAGE_EXTS,
-  AUDIO_EXTS,
-  VIDEO_EXTS,
   INLINE_IMAGE_EXTS
 } from '../config/mediaTypes.js';
 import { isNonReadableExt } from '../config/nonReadableExts.js';
@@ -258,8 +256,6 @@ async function ingestAttachment(opts) {
 
 export {
   MAX_INLINE_IMAGES,
-  AUDIO_EXTS,
-  VIDEO_EXTS,
   buildAttachmentTag,
   resolveHistoryAbsPath,
   mediaKindFor,

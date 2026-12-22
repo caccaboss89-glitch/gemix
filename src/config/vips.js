@@ -82,7 +82,7 @@ function _tokenizeName(name) {
   return name.toLowerCase().trim().split(/\s+/).filter(Boolean);
 }
 
-/** Tokens used for flexible name lookup (legal name + WhatsApp nicks). */
+/** Tokens used for flexible name lookup (full name + WhatsApp nicks). */
 function _vipSearchTokens(vip) {
   const tokens = new Set(_tokenizeName(vip.name));
   if (Array.isArray(vip.nicks)) {

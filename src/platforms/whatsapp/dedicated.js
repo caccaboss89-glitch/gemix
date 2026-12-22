@@ -1,8 +1,8 @@
 // src/platforms/whatsapp/dedicated.js
 //
 // Dedicated WhatsApp account client (primary number).
-// Handles QR auth, reconnection, message routing (personal + group mentions/replies),
-// and delegates to the shared WhatsApp handler + batcher.
+// Handles message routing (private chats + group mentions/replies) and delegates
+// to the shared WhatsApp handler + batcher; client.js keeps it connected.
 // Only one instance (the "dedicated" client).
 
 import {

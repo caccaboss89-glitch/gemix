@@ -74,8 +74,7 @@ async function readTasks(taskFileId, groupTaskFileId = null, includeGroup = fals
       scope: 'personal',
       recipient: formatTaskRecipient(task.destinations, {
         isAdmin: ctx.isAdmin,
-        waJid: ctx.waJid,
-        groupWord: 'group'
+        waJid: ctx.waJid
       }) || null
     })),
     ...groupTasks.map(task => projectTaskForTool(task, { scope: 'group', recipient: 'group' }))

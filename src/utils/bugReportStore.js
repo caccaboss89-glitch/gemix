@@ -94,4 +94,4 @@ function deleteBugReportsForContext(context = {}, opts = {}) {
   }
 }
 
-export { BUG_REPORTS_DIR, deleteBugReportsForContext, recordBugReport };
+export { deleteBugReportsForContext, recordBugReport };

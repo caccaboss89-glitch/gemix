@@ -144,13 +144,13 @@ function renderResponseFormat(fmt, carrier) {
 // -- Case dumps ------------------------------------------------------------
 
 /**
- * Shape of input[] as handler.js builds it. Identical for every case, but the
+ * Shape of input[] as turnPreparation.js builds it. Identical for every case, but the
  * placement of <user_query> and of the frozen Runtime block is the point of the
  * whole arrangement, so each dump carries it.
  */
 function renderInputLayout() {
   return [
-    '--- INPUT LAYOUT (handler.js) ---',
+    '--- INPUT LAYOUT (turnPreparation.js) ---',
     '[0]      role:system   static instructions below (the only role:system item)',
     '[1..n]   history       rebuilt from the platform each turn, untagged',
     '[n+1]    role:user     <user_query>…</user_query> — the whole debounced burst as ONE item',

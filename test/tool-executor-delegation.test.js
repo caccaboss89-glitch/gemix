@@ -56,7 +56,7 @@ test('workspace executor resolves the conversation workspace', async () => {
   assert.equal(result.path, 'workspace/');
 });
 
-test('task executor receives the group arguments', async () => {
+test('read_my_tasks refuses includeGroupTasks outside a group', async () => {
   const result = await registered('read_my_tasks', TASK_TOOL_EXECUTORS)({
     args: { includeGroupTasks: true },
     userCtx: { ...WA_CTX, isGroup: false }

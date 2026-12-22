@@ -351,6 +351,5 @@ async function projectUserVoiceMessages({ history, current, storageId }, opts = 
 }
 
 export {
-  VOICE_AUDIO_EXTS,
   projectUserVoiceMessages
 };

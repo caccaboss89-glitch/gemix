@@ -14,16 +14,15 @@ import { findVipByWa  } from '../config/vips.js';
  *
  * - admin: the phone number, plus "(First Name)" when it belongs to a VIP
  * - non-admin VIP: the recipient VIP's first name (phone as a fallback)
- * - group destination: the localized group word, combined with any private recipient
+ * - group destination: "group", combined with any private recipient
  *
  * @param {object|null} destinations - task.destinations { whatsapp?, whatsappGroup? }
  * @param {object} [opts]
  * @param {boolean} [opts.isAdmin=false]
  * @param {string|null} [opts.waJid=null] - the caller's own WhatsApp JID (to detect self)
- * @param {string} [opts.groupWord='group'] - localized word for the current group
  * @returns {string}
  */
-function formatTaskRecipient(destinations, { isAdmin = false, waJid = null, groupWord = 'group' } = {}) {
+function formatTaskRecipient(destinations, { isAdmin = false, waJid = null } = {}) {
   const dest = destinations || {};
   let label = '';
 
@@ -38,7 +37,7 @@ function formatTaskRecipient(destinations, { isAdmin = false, waJid = null, grou
   }
 
   if (dest.whatsappGroup) {
-    label = label ? `${label} + ${groupWord}` : groupWord;
+    label = label ? `${label} + group` : 'group';
   }
 
   return label;

@@ -312,7 +312,7 @@ function buildDynamicRuntimeContext(ctx) {
   const now = getRomeTime();
   const isVip = Boolean(ctx.userIdentity?.isVip);
   const isAdmin = Boolean(ctx.userIdentity?.isAdmin);
-  const promptOpts = { isVip, isAdmin };
+  const promptOpts = { isVip };
   const toolNames = toolNamesToSet(resolvePromptTools(ctx));
 
   const blocks = [];

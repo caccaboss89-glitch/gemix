@@ -198,8 +198,7 @@ function buildScheduledTask(rawTask, ctx, { nowTime, maxDateMs }) {
   };
   const recipientLabel = formatTaskRecipient(destination.destinations, {
     isAdmin: ctx.isAdmin,
-    waJid: ctx.waJid,
-    groupWord: 'group'
+    waJid: ctx.waJid
   });
   const scope = destination.destinations.whatsappGroup && destination.fileId === ctx.groupTaskFileId
     ? 'group'

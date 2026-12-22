@@ -46,8 +46,7 @@ function _removedTaskProjection(task, options) {
   const ctx = options.ctx || {};
   const recipient = formatTaskRecipient(task.destinations, {
     isAdmin: ctx.isAdmin,
-    waJid: ctx.waJid,
-    groupWord: 'group'
+    waJid: ctx.waJid
   });
   return projectTaskForTool(task, {
     scope: options.scope || 'personal',

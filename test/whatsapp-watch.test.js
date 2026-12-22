@@ -528,7 +528,7 @@ test('unless told otherwise, the remote asks GemiX\'s own server, writes to the 
   await link.stop();
 });
 
-test('the watch does not keep alive a remote whose gateway has given up', () => {
+test('the watch ticks once at start, and its timer alone does not keep the remote running', () => {
   const moduleUrl = file => new URL(`../src/${file}`, import.meta.url).href;
   const child = spawnSync(process.execPath, ['--input-type=module', '--eval', `
     (await import('${moduleUrl('config/processRole.js')}')).declareProcessRole('remote');
