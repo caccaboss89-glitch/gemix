@@ -27,7 +27,7 @@ import { FEATURE, backendFor, fallbackBackendFor } from '../features/featureBind
 import { resolveProviderProfile } from '../ai/providers/providerProfile.js';
 import { fetchXaiWithOAuthRetry } from '../ai/apiClient.js';
 import { getXaiServiceAuth } from '../ai/credentials/xaiServiceCredentials.js';
-import { tempDirForOwner } from '../utils/tempFileServer.js';
+import { ensureTempDir } from '../utils/tempFileServer.js';
 import { CF_ERROR, callWorkersAi, isCloudflareConfigured } from './cloudflareClient.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -132,7 +132,7 @@ function _result(status, provider, extra = {}) {
 function _toWav16k(absPath, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason || new Error('Audio conversion aborted.'));
-    const outPath = path.join(tempDirForOwner(null), `stt_${crypto.randomBytes(8).toString('hex')}.wav`);
+    const outPath = path.join(ensureTempDir(), `stt_${crypto.randomBytes(8).toString('hex')}.wav`);
     let child;
     try {
       child = spawn(envConfig.FFMPEG_PATH, [

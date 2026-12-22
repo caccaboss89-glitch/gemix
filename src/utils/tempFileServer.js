@@ -6,8 +6,8 @@
 // utils/attachmentFallback.js). This server never feeds the model: what the
 // model sees is inline base64 or a path it opens with read_file.
 //
-// It also owns the .tempfiles/ staging directory (tempDirForOwner), where
-// per-user buffers are materialized before delivery and periodically swept.
+// It also owns the .tempfiles/ staging directory (ensureTempDir), where
+// buffers are materialized before delivery and periodically swept.
 //
 // Each token is 128-bit random (crypto.randomBytes(16)). Listing is
 // disabled (regex match on /temp/<32hex>/<name> only). Path traversal is
@@ -103,28 +103,10 @@ function generateToken() {
   return crypto.randomBytes(16).toString('hex');
 }
 
-/**
- * Sanitize an owner key (workspace slug, user id, ...) into a single safe path
- * segment so per-user temp files can live in their own subdir under TEMP_DIR.
- * Returns null for empty/invalid input (caller falls back to TEMP_DIR root).
- */
-function _ownerSegment(ownerKey) {
-  if (typeof ownerKey !== 'string') return null;
-  const seg = ownerKey.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '').slice(0, 80);
-  return seg || null;
-}
-
-/**
- * Resolve the directory a temp file should be written to. With an ownerKey
- * the file lands in TEMP_DIR/<owner>/ (per-user physical isolation); without
- * one it stays in TEMP_DIR root (back-compat for callers with no user ctx).
- * The directory is created on demand.
- */
-function tempDirForOwner(ownerKey) {
-  const seg = _ownerSegment(ownerKey);
-  const dir = seg ? path.join(TEMP_DIR, seg) : TEMP_DIR;
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  return dir;
+/** TEMP_DIR, created on demand. */
+function ensureTempDir() {
+  if (!fs.existsSync(TEMP_DIR)) fs.mkdirSync(TEMP_DIR, { recursive: true });
+  return TEMP_DIR;
 }
 
 function _isAllowedPath(target) {
@@ -238,7 +220,7 @@ function registerTempFile(filePath, originalName) {
  *      also unlink it from disk; files anywhere else (constants.DATA_DIR/users/.../history,
  *      ...) are left intact because their lifecycle is owned by the history
  *      pruner / project sweeper, not us.
- *   2. Sweep TEMP_DIR for orphan files older than
+ *   2. Sweep TEMP_DIR for orphan files and zip staging folders older than
  *      TUNNEL_TOKEN_TTL_HISTORY_MS, far past any link's lifetime. This
  *      catches buffers that were written to disk but never registered or
  *      whose registry entry crashed before insertion.
@@ -256,33 +238,12 @@ function cleanupExpiredFiles() {
   if (fs.existsSync(TEMP_DIR)) {
     try {
       const orphanThresholdMs = constants.TUNNEL_TOKEN_TTL_HISTORY_MS;
-      // Recurse one level deep: temp files live either in TEMP_DIR root
-      // (callers without an owner) or in TEMP_DIR/<owner>/ (per-user isolation). Sweep
-      // both, and drop owner subdirs once they go empty.
-      const entries = fs.readdirSync(TEMP_DIR, { withFileTypes: true });
-      for (const ent of entries) {
-        const entPath = path.join(TEMP_DIR, ent.name);
+      for (const name of fs.readdirSync(TEMP_DIR)) {
+        const entryPath = path.join(TEMP_DIR, name);
         try {
-          if (ent.isDirectory()) {
-            const inner = fs.readdirSync(entPath);
-            for (const f of inner) {
-              const fp = path.join(entPath, f);
-              try {
-                const st = fs.statSync(fp);
-                if (st.isFile() && now - st.mtimeMs > orphanThresholdMs) {
-                  fs.unlinkSync(fp);
-                  cleanedCount++;
-                }
-              } catch { }
-            }
-            // Remove the owner dir if it is now empty.
-            try { if (fs.readdirSync(entPath).length === 0) fs.rmdirSync(entPath); } catch { }
-          } else if (ent.isFile()) {
-            const st = fs.statSync(entPath);
-            if (now - st.mtimeMs > orphanThresholdMs) {
-              fs.unlinkSync(entPath);
-              cleanedCount++;
-            }
+          if (now - fs.statSync(entryPath).mtimeMs > orphanThresholdMs) {
+            fs.rmSync(entryPath, { recursive: true, force: true });
+            cleanedCount++;
           }
         } catch { }
       }
@@ -436,11 +397,11 @@ function startTempFileServer(options = {}) {
       _cleanupInterval.unref?.();
       const address = server.address();
       const boundPort = typeof address === 'object' && address ? address.port : listenPort;
-      const tempMinutes = Math.round(constants.TUNNEL_TOKEN_TTL_TEMP_MS / 60000);
-      const historyHours = Math.round(constants.TUNNEL_TOKEN_TTL_HISTORY_MS / 3600000);
+      const linkMinutes = Math.round(LINK_TTL_MS / 60000);
+      const orphanHours = Math.round(constants.TUNNEL_TOKEN_TTL_HISTORY_MS / 3600000);
       log.info(
         `Temp file server listening on ${listenHost}:${boundPort} `
-        + `(TTL: ${tempMinutes}min temp / ${historyHours}h history)`
+        + `(links last ${linkMinutes}min, leftover files are deleted after ${orphanHours}h)`
       );
       log.info(`Cleanup scheduler started (runs every ${CLEANUP_INTERVAL_MS / 60000} minutes)`);
       resolve(server);
@@ -466,7 +427,7 @@ export {
   stopTempFileServer,
   clearTempStagingOnStartup,
   registerTempFile,
-  tempDirForOwner,
+  ensureTempDir,
   TEMP_DIR,
   _detectDisposition,
   _expireEntry

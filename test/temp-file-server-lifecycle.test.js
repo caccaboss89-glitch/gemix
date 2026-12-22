@@ -6,10 +6,10 @@ import test from 'node:test';
 
 import {
   _expireEntry,
+  ensureTempDir,
   registerTempFile,
   startTempFileServer,
-  stopTempFileServer,
-  tempDirForOwner
+  stopTempFileServer
 } from '../src/utils/tempFileServer.js';
 
 function listen(server, port = 0) {
@@ -24,12 +24,33 @@ function close(server) {
 }
 
 test('expired registry entries remove their owned temp file immediately', () => {
-  const dir = tempDirForOwner(`expiry-${process.pid}`);
-  const file = path.join(dir, 'expired.txt');
+  const file = path.join(ensureTempDir(), `expiry-${process.pid}.txt`);
   fs.writeFileSync(file, 'temporary');
   const registration = registerTempFile(file, 'expired.txt');
   assert.equal(_expireEntry(registration.token), true);
   assert.equal(fs.existsSync(file), false);
+});
+
+test('starting the server sweeps files and staging folders left for over a day', async () => {
+  const dayOld = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  const oldFile = path.join(ensureTempDir(), `sweep-old-${process.pid}.txt`);
+  const newFile = path.join(ensureTempDir(), `sweep-new-${process.pid}.txt`);
+  const oldFolder = path.join(ensureTempDir(), `sweep-folder-${process.pid}`);
+  fs.writeFileSync(oldFile, 'old');
+  fs.writeFileSync(newFile, 'new');
+  fs.mkdirSync(oldFolder);
+  fs.writeFileSync(path.join(oldFolder, 'staged.txt'), 'old');
+  fs.utimesSync(oldFile, dayOld, dayOld);
+  fs.utimesSync(oldFolder, dayOld, dayOld);
+  try {
+    await startTempFileServer({ port: 0 });
+    assert.equal(fs.existsSync(oldFile), false);
+    assert.equal(fs.existsSync(oldFolder), false);
+    assert.equal(fs.existsSync(newFile), true);
+  } finally {
+    await stopTempFileServer();
+    fs.rmSync(newFile, { force: true });
+  }
 });
 
 test('a bind failure rejects startup and leaves the server restartable', async () => {
