@@ -147,8 +147,7 @@ function buildStaticInstructions(ctx, tools = resolvePromptTools(ctx), opts = {}
   const skills = _buildSkillsLines(cap.isGroup);
   if (skills.length > 0) sections.push(_section('Skills', skills));
 
-  const sendingFiles = buildSendingFilesLines();
-  if (sendingFiles.length > 0) sections.push(_section('Sending files', sendingFiles));
+  sections.push(_section('Sending files', buildSendingFilesLines()));
 
   return sections.join('\n\n');
 }
