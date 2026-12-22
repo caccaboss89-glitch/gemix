@@ -17,6 +17,7 @@ import {
 import envConfig from '../config/env.js';
 import { minecraft as controller } from '../minecraft/controller.js';
 import { createLogger } from '../utils/logger.js';
+import { errorMessage } from './errorMessage.js';
 import { commandDefinitions, createInteractionHandler } from './remoteCommands.js';
 
 const log = createLogger('DiscordRemote');
@@ -74,8 +75,8 @@ function createResponder(rest) {
 /**
  * The remote, not yet connected.
  *
- * Only messages of errors are logged: the errors of Discord's libraries carry
- * the request they come from, with the interaction's token in it.
+ * Errors are logged through errorMessage() alone: those of Discord's libraries
+ * carry the request they come from, with the interaction's token in it.
  *
  * @param {object} [deps] - replaceable in tests
  */
@@ -101,7 +102,7 @@ function createDiscordRemote({
         return await call();
       } catch (err) {
         if (err.status === 401) throw new Error(TOKEN_REFUSED);
-        log.warn(`${what} failed: ${err.message}; trying again in ${wait / 1000}s`);
+        log.warn(`${what} failed: ${errorMessage(err)}; trying again in ${wait / 1000}s`);
       }
       await sleep(wait);
     }
@@ -136,13 +137,13 @@ function createDiscordRemote({
     };
     gateway.on(WebSocketShardEvents.Ready, connected);
     gateway.on(WebSocketShardEvents.Resumed, connected);
-    gateway.on(WebSocketShardEvents.Error, ({ error }) => report(`Gateway error: ${error.message}`));
+    gateway.on(WebSocketShardEvents.Error, ({ error }) => report(`Gateway error: ${errorMessage(error)}`));
     return new Promise((resolve, reject) => {
       gateway.on(WebSocketShardEvents.Closed, ({ code }) => {
         report(`Gateway connection closed with code ${code}`);
         if (code === GatewayCloseCodes.AuthenticationFailed) reject(new Error(TOKEN_REFUSED));
       });
-      gateway.connect().catch(err => report(`Gateway connection failed: ${err.message}`));
+      gateway.connect().catch(err => report(`Gateway connection failed: ${errorMessage(err)}`));
     });
   }
 

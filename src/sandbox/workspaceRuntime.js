@@ -320,9 +320,9 @@ function _bootGeneration(workspaceId, opts, staleEntry = null) {
  * is purged and replaced.
  *
  * Opening a new container is subject to constants.SANDBOX_MAX_CONTAINERS: the
- * host shares its RAM with three other bots, so past the ceiling a chat that
- * has no container yet is refused with SANDBOX_BUSY_CODE rather than served at
- * everyone else's expense. Nothing is created on that path.
+ * host shares its RAM with the emergency remote and the other bots, so past the
+ * ceiling a chat that has no container yet is refused with SANDBOX_BUSY_CODE
+ * rather than served at everyone else's expense. Nothing is created on that path.
  *
  * @param {string} workspaceId
  */

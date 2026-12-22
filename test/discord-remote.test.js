@@ -33,6 +33,7 @@ const REFUSAL = 'Questo telecomando risponde solo al suo proprietario.';
 const UNKNOWN = 'Comando non riconosciuto.';
 const PC_OFF = 'Il PC è spento, quindi anche il server Minecraft.';
 const PENDING = 'Ancora in corso: controlla tra poco con /stato.';
+const NOT_ACKNOWLEDGED = 'Comando non eseguito: Discord non lo ha confermato in tempo. Riprova.';
 
 const PROGRESS = {
   waking: {
@@ -343,13 +344,23 @@ test('the answer is ephemeral everywhere but in the private chat with the bot', 
   }
 });
 
-test('a command whose answer cannot be deferred does nothing', async (t) => {
-  captureLogs(t);
+test('a command whose answer cannot be deferred does nothing, and says so once if it can', async (t) => {
+  const logs = captureLogs(t);
+  const defer = () => Promise.reject(new Error('Unknown interaction'));
+  const edit = () => Promise.reject(new Error('Discord said no'));
   for (const { name } of CASES) {
-    const rig = remote({ respond: { defer: () => Promise.reject(new Error('Unknown interaction')) } });
-    await rig.handle(command(name));
-    await settle();
-    assert.deepEqual(rig.controllerCalls(), [], name);
+    for (const respond of [{ defer }, { defer, edit }]) {
+      logs.length = 0;
+      const rig = remote({ respond });
+      const interaction = command(name);
+      await rig.handle(interaction);
+      await settle();
+      assert.deepEqual(rig.controllerCalls(), [], name);
+      assert.deepEqual(rig.edits(interaction), [NOT_ACKNOWLEDGED], name);
+      assert.deepEqual(rig.replies(), [], name);
+      assert.ok(logs.some(line => line.includes('Unknown interaction')), logs.join('\n'));
+      assert.equal(logs.some(line => line.includes('Discord said no')), Boolean(respond.edit), logs.join('\n'));
+    }
   }
 });
 
@@ -843,6 +854,27 @@ test('a slow edit for a phase does not land on top of the outcome', async () => 
   assert.deepEqual(shown, [PROGRESS.waking.started, 'Fatto: il server Minecraft è acceso.']);
 });
 
+/** What Node throws when every address of a host refuses the connection: no message, only a code. */
+function refusedEverywhere() {
+  const causes = ['192.0.2.1', '192.0.2.2'].map(address => new Error(`connect ECONNREFUSED ${address}:443`));
+  return Object.assign(new AggregateError(causes), { code: 'ECONNREFUSED' });
+}
+
+test('an error without a message is told by its code, or by its name', async (t) => {
+  const logs = captureLogs(t);
+  for (const [error, cause] of [[refusedEverywhere(), 'ECONNREFUSED'], [new TypeError(), 'TypeError']]) {
+    const fail = () => Promise.reject(error);
+    assert.deepEqual(await answer('stato', { status: fail }), [`Errore inatteso: ${cause}.`]);
+    assert.ok(logs.includes(`[RemoteCommands] /stato failed: ${cause}`), logs.join('\n'));
+    await remote({ respond: { edit: fail } }).handle(command('stato'));
+    assert.ok(logs.includes(`[RemoteCommands] Could not show the answer to /stato: ${cause}`), logs.join('\n'));
+    await remote({ respond: { reply: fail } }).handle(command('riavvia'));
+    assert.ok(logs.includes(`[RemoteCommands] Could not reply: ${cause}`), logs.join('\n'));
+    await remote({ respond: { defer: fail } }).handle(command('stato'));
+    assert.ok(logs.some(line => line.endsWith(`could not be acknowledged: ${cause}`)), logs.join('\n'));
+  }
+});
+
 const SECRET_TOKEN = 'secret-bot-token';
 const APPLICATION = '300000000000000003';
 const SIGN_IN = 'GET /applications/@me';
@@ -951,6 +983,34 @@ test('start-up calls that fail are repeated ever more slowly, without ending the
   assert.deepEqual(link.waits, [1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000, 1_000, 1_000, 2_000]);
   assert.equal(link.gateway.connects, 1);
   assert.deepEqual(link.ended, []);
+});
+
+test('a connection refused on every address is logged with its cause', { timeout: 10_000 }, async (t) => {
+  const logs = captureLogs(t);
+  let refusals = 1;
+  const link = connection({
+    discord: () => {
+      if (refusals) {
+        refusals -= 1;
+        throw refusedEverywhere();
+      }
+      return undefined;
+    }
+  });
+  const connect = link.gateway.connect;
+  link.gateway.connect = async () => {
+    await connect();
+    throw refusedEverywhere();
+  };
+  await link.start();
+  link.gateway.emit('error', { error: refusedEverywhere(), shardId: 0 });
+  for (const line of [
+    'Signing in failed: ECONNREFUSED; trying again in 1s',
+    'Gateway connection failed: ECONNREFUSED',
+    'Gateway error: ECONNREFUSED'
+  ]) {
+    assert.ok(logs.includes(`[DiscordRemote] ${line}`), logs.join('\n'));
+  }
 });
 
 test('a refused token ends the remote, at start-up or on the gateway', { timeout: 10_000 }, async (t) => {

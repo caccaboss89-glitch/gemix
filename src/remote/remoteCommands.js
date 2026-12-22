@@ -13,6 +13,7 @@ import {
 import { AgentReplyError } from '../minecraft/agentClient.js';
 import { MinecraftError, PHASE } from '../minecraft/controller.js';
 import { createLogger } from '../utils/logger.js';
+import { errorMessage } from './errorMessage.js';
 
 const log = createLogger('RemoteCommands');
 
@@ -20,6 +21,7 @@ const NOT_THE_OWNER = 'Questo telecomando risponde solo al suo proprietario.';
 const UNKNOWN_COMMAND = 'Comando non riconosciuto.';
 const PC_OFF = 'Il PC è spento, quindi anche il server Minecraft.';
 const PENDING = 'Ancora in corso: controlla tra poco con /stato.';
+const NOT_ACKNOWLEDGED = 'Comando non eseguito: Discord non lo ha confermato in tempo. Riprova.';
 
 const SERVER_STATES = {
   stopped: 'spento',
@@ -140,12 +142,8 @@ function commandDefinitions() {
   }));
 }
 
-function messageOf(err) {
-  return err?.message || String(err);
-}
-
 function failureText(err) {
-  const message = messageOf(err).replace(/\.$/, '');
+  const message = errorMessage(err).replace(/\.$/, '');
   if (err instanceof MinecraftError || err instanceof AgentReplyError) {
     return REFUSALS[err.code] || `Non riuscito: ${message}.`;
   }
@@ -176,7 +174,7 @@ function createInteractionHandler({ ownerId, minecraft, respond, replyBudgetMs }
     try {
       await respond.reply(interaction, { content, ephemeral: true });
     } catch (err) {
-      log.warn(`Could not reply: ${messageOf(err)}`);
+      log.warn(`Could not reply: ${errorMessage(err)}`);
     }
   }
 
@@ -185,7 +183,7 @@ function createInteractionHandler({ ownerId, minecraft, respond, replyBudgetMs }
       const outcome = await command.run(minecraft, { signal: AbortSignal.timeout(replyBudgetMs), onPhase });
       return command.text(outcome);
     } catch (err) {
-      log.warn(`/${command.name} failed: ${messageOf(err)}`);
+      log.warn(`/${command.name} failed: ${errorMessage(err)}`);
       return failureText(err);
     }
   }
@@ -202,22 +200,24 @@ function createInteractionHandler({ ownerId, minecraft, respond, replyBudgetMs }
       await replyOnly(interaction, UNKNOWN_COMMAND);
       return;
     }
-    try {
-      await respond.defer(interaction, { ephemeral: interaction.context !== InteractionContextType.BotDM });
-    } catch (err) {
-      // Discord may have told the owner that the command got no answer: it must not take effect all the same.
-      log.warn(`/${command.name} dropped, it could not be acknowledged: ${messageOf(err)}`);
-      return;
-    }
-    log.info(`Serving /${command.name}`);
     let shown = Promise.resolve();
     // One edit at a time, in order: a slow one for a phase must not land on top of the outcome.
     const show = (content) => {
       shown = shown
         .then(() => respond.edit(interaction, content))
-        .catch(err => log.warn(`Could not show the answer to /${command.name}: ${messageOf(err)}`));
+        .catch(err => log.warn(`Could not show the answer to /${command.name}: ${errorMessage(err)}`));
       return shown;
     };
+    try {
+      await respond.defer(interaction, { ephemeral: interaction.context !== InteractionContextType.BotDM });
+    } catch (err) {
+      // Discord may have told the owner that the command got no answer: it must not take effect all the same.
+      log.warn(`/${command.name} dropped, it could not be acknowledged: ${errorMessage(err)}`);
+      // Or it took the acknowledgement and only its reply was lost: the owner would be left waiting for an outcome.
+      await show(NOT_ACKNOWLEDGED);
+      return;
+    }
+    log.info(`Serving /${command.name}`);
     const outcome = await runCommand(command, (phase, joined) => show(PROGRESS[phase][joined ? 'joined' : 'started']));
     await show(outcome);
   };
