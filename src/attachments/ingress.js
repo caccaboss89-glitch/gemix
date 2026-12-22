@@ -1,6 +1,6 @@
 // src/attachments/ingress.js
 //
-// What happens to a file the moment it arrives, on every platform.
+// What happens to a file the moment it arrives.
 //
 // One rule decides everything: images from the message being
 // answered — or the one it replies to — go to the model inline, and nothing

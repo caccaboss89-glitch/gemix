@@ -127,12 +127,10 @@ async function wipeWhatsAppUserData({ chat, ctx, taskFileId }) {
   step('bug_reports', bugReports.ok);
 
   const settingsFileId = resolveSettingsFileId(ctx, { taskFileId });
-  if (settingsFileId) {
-    try { step('settings', await deleteSettings(settingsFileId)); }
-    catch (err) {
-      log.warn(`Settings deletion failed for ${settingsFileId}: ${err.message}`);
-      failed.push('settings');
-    }
+  try { step('settings', await deleteSettings(settingsFileId)); }
+  catch (err) {
+    log.warn(`Settings deletion failed for ${settingsFileId}: ${err.message}`);
+    failed.push('settings');
   }
 
   // In a group the shared reminder file goes too: it belongs to the very

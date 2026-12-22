@@ -1,6 +1,6 @@
 // src/utils/userPaths.js
 //
-// Filesystem helpers for per-user storage.
+// The ids per-user storage is saved under.
 //
 // Layout:
 //
@@ -13,9 +13,8 @@
 //       group_<sanitized>/            ← agent workspaces (workspaceId group:…)
 //
 // Workspace trees live under user_* / group_* (see workspaceId.js, workspaceFs.js).
-// This module only manages <storageId>/ history paths.
+// This module gives the <storageId> of a conversation and the id of its settings file.
 
-import path from 'path';
 import constants from '../config/constants.js';
 import { getGroupTaskFileId  } from './userIdentifier.js';
 
@@ -68,17 +67,8 @@ function resolveStorageId(userCtx) {
   return null;
 }
 
-// -- Path helpers ----------------------------------------------------------
-
-function getUserRoot(userCtx) {
-  const id = resolveStorageId(userCtx);
-  if (!id) return null;
-  return path.join(constants.DATA_DIR, 'users', id);
-}
-
 export {
   resolvePersonalChatStorageId,
   resolveSettingsFileId,
-  resolveStorageId,
-  getUserRoot
+  resolveStorageId
 };
