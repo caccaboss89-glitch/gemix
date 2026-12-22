@@ -15,21 +15,18 @@ import env from '../config/env.js';
 
 const log = createLogger('InternalNotify');
 
-// Extract port from URL (e.g. http://172.17.0.1:9999/notify -> 9999)
-let PORT = 9999;
-if (env.GEMIX_NOTIFY_URL) {
-  try {
-    const u = new URL(env.GEMIX_NOTIFY_URL);
-    if (u.port) PORT = parseInt(u.port, 10);
-  } catch { /* fallback to 9999 */ }
-}
-
 const NOTIFY_SECRET = env.GEMIX_NOTIFY_SECRET || '';
 
 let _server = null;
 
-function startInternalNotifyServer() {
-  if (_server) return;
+/**
+ * Start the server, unless it is running already.
+ * @param {object} [opts]
+ * @param {number} [opts.port] - replaceable in tests
+ * @returns {http.Server}
+ */
+function startInternalNotifyServer({ port = env.INTERNAL_SERVER_PORT } = {}) {
+  if (_server) return _server;
 
   _server = http.createServer((req, res) => {
     if (req.method !== 'POST' || req.url !== '/notify') {
@@ -70,13 +67,14 @@ function startInternalNotifyServer() {
     req.on('error', () => reply(400));
   });
 
-  _server.listen(PORT, env.GEMIX_NOTIFY_BIND, () => {
-    log.info(`Internal notify server listening on ${env.GEMIX_NOTIFY_BIND}:${PORT}`);
+  _server.listen(port, env.GEMIX_NOTIFY_BIND, () => {
+    log.info(`Internal notify server listening on ${env.GEMIX_NOTIFY_BIND}:${port}`);
   });
 
   _server.on('error', (err) => {
     log.warn(`Internal notify server error: ${err.message}`);
   });
+  return _server;
 }
 
 async function stopInternalNotifyServer() {

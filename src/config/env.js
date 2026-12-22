@@ -20,6 +20,15 @@ const toIntInRange = (val, min, max, defaultVal) => {
 const XAI_USE_API_KEY = toBool(process.env.XAI_USE_API_KEY, false);
 const GEMIX_TEMP_FILE_PORT = toIntInRange(process.env.GEMIX_TEMP_FILE_PORT, 1, 65535, 0);
 const DISCORD_OWNER_ID = (process.env.DISCORD_OWNER_ID || '').trim();
+// The port written in GEMIX_NOTIFY_URL, 9999 when there is none to read.
+const INTERNAL_SERVER_PORT = (() => {
+  try {
+    const { port } = new URL(process.env.GEMIX_NOTIFY_URL);
+    return port ? Number(port) : 9999;
+  } catch {
+    return 9999;
+  }
+})();
 const SEARCH_IMAGE_BASE_URL = normalizeHttpBaseUrl(
   process.env.SEARCH_IMAGE_BASE_URL || 'http://127.0.0.1:8888'
 ) || '';
@@ -248,6 +257,8 @@ export default {
   // loopback: a deployment that wants those alerts sets this to the Docker
   // bridge gateway the proxy sees (typically 172.17.0.1).
   GEMIX_NOTIFY_BIND: process.env.GEMIX_NOTIFY_BIND || '127.0.0.1',
+  // Port of that server, taken from GEMIX_NOTIFY_URL: the server listens on it.
+  INTERNAL_SERVER_PORT,
   GEMIX_PUBLIC_ATTACHMENT_BASE_URL: process.env.GEMIX_PUBLIC_ATTACHMENT_BASE_URL,
   GEMIX_TEMP_FILE_PORT,
 
