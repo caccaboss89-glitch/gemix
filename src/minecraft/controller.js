@@ -5,8 +5,9 @@
 //
 // A start asked while another is under way joins it: the server is started
 // once, and every waiting chat hears the same progress. Starts and power-ons
-// share one wake-up of the PC. A shutdown never overlaps a start or a wake-up.
-// Only the admin is offered the PC's own power (see tools/minecraftCatalog.js);
+// share one wake-up of the PC. A shutdown never overlaps a start or a wake-up,
+// and a PC whose agent says it is shutting down is left alone until it is off.
+// Only the admin is offered the PC's own power (see src/ai/tools/minecraftCatalog.js);
 // a player's start powers it on only because the server needs it, and never
 // while it is off between 00:00 and 08:00 Rome time: a start then works only on
 // a PC that is already on or being turned on, unless the admin asks for it.
@@ -73,6 +74,13 @@ function createMinecraftController({
     }
   }
 
+  /** Refuse to bring up a PC that is going off by this controller's doing or, in `pc`, by the agent's word. */
+  function refuseIfShuttingDown(again, pc = null) {
+    if (operation?.kind === 'shutdown' || pc?.shuttingDown) {
+      throw new MinecraftError('shutting_down', `The PC is shutting down; it can be ${again} again once it is off.`);
+    }
+  }
+
   function emit(phase) {
     operation.phase = phase;
     for (const listener of operation.listeners) listener(phase);
@@ -132,6 +140,7 @@ function createMinecraftController({
       emit(PHASE.WAKING);
       pc = await bootPc();
     }
+    refuseIfShuttingDown('started', pc);
     if (pc.server === 'running') return pc;
     emit(PHASE.STARTING);
     let launched = false;
@@ -147,6 +156,7 @@ function createMinecraftController({
       await sleep(POLL_MS);
       pc = await readPc();
       if (!pc) throw new MinecraftError('pc_lost', 'The PC stopped answering while the server was starting.');
+      refuseIfShuttingDown('started', pc);
     }
     throw new MinecraftError('start_timeout', 'The server was not up within eight minutes.');
   }
@@ -157,15 +167,13 @@ function createMinecraftController({
    * @param {{ onPhase?: (phase: string, joined: boolean) => void, signal?: AbortSignal, requester?: string, isAdmin?: boolean }} [opts]
    *   onPhase hears each phase reached, the current one first when joining; an
    *   aborted signal stops the wait, not the start; requester is who asked, named
-   *   in the notification the admin gets when the PC is already on; isAdmin lets
+   *   in the notification the admin gets when the server is launched; isAdmin lets
    *   the start turn a PC that is off on during the quiet hours, and an admin
    *   joining a start under way grants that to the whole start
    * @returns {Promise<{ pc: object, joined: boolean }|{ pending: true }>}
    */
   async function start({ onPhase = () => {}, signal, requester, isAdmin = false } = {}) {
-    if (operation?.kind === 'shutdown') {
-      throw new MinecraftError('shutting_down', 'The PC is shutting down; it can be started again once it is off.');
-    }
+    refuseIfShuttingDown('started');
     const joined = operation?.kind === 'start';
     if (!joined) {
       operation = { kind: 'start', promise: null, phase: null, listeners: new Set(), byAdmin: isAdmin };
@@ -197,13 +205,16 @@ function createMinecraftController({
    * @returns {Promise<{ pc: object, woken: boolean }|{ pending: true }>}
    */
   async function powerOn({ signal } = {}) {
-    if (operation?.kind === 'shutdown') {
-      throw new MinecraftError('shutting_down', 'The PC is shutting down; it can be turned on again once it is off.');
-    }
+    refuseIfShuttingDown('turned on');
     const pc = boot ? null : await readPc();
-    if (pc) return { pc, woken: false };
+    if (pc) {
+      refuseIfShuttingDown('turned on', pc);
+      return { pc, woken: false };
+    }
     const woken = await _untilAborted(bootPc(), signal);
-    return woken ? { pc: woken, woken: true } : { pending: true };
+    if (!woken) return { pending: true };
+    refuseIfShuttingDown('turned on', woken);
+    return { pc: woken, woken: true };
   }
 
   /**
@@ -218,6 +229,7 @@ function createMinecraftController({
     try {
       const pc = await readPc();
       if (!pc) return { outcome: 'already_off' };
+      if (pc.shuttingDown) throw new MinecraftError('shutting_down', 'The PC is already shutting down.');
       const reply = await agent('POST', '/shutdown', { timeoutMs: TIMEOUT.stop });
       log.info('PC shutdown requested');
       return { outcome: 'shutting_down', server: pc.server, console: reply.console || '' };
@@ -226,7 +238,7 @@ function createMinecraftController({
     }
   }
 
-  /** The PC and server as they are now; pc is null while the PC is off. */
+  /** The PC and server as they are now; pc is null while the PC is off, its shuttingDown true while it is going off. */
   async function status() {
     const pc = await readPc();
     return { pc, booting: Boolean(boot) };

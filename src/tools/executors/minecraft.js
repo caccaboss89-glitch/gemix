@@ -48,6 +48,7 @@ async function _status() {
       ? _ok({ pc: 'booting' }, 'The PC is booting after a wake-up already under way.')
       : _ok({ pc: 'off', server: 'off' }, PC_OFF);
   }
+  if (pc.shuttingDown) return _ok({ pc: 'shutting_down' }, 'The PC is shutting down.');
   return _ok({ pc: 'on', server: pc.server, players: pc.players, address: pc.address }, _serverLine(pc));
 }
 
@@ -81,6 +82,12 @@ async function _start(userCtx) {
 async function _stop() {
   const result = await minecraft.stopServer();
   if (!result) return _ok({ pc: 'off', server: 'off' }, PC_OFF);
+  if (result.shuttingDown) {
+    return _ok(
+      { pc: 'shutting_down', server: result.server, console: result.console },
+      'The server is stopped, and the PC is shutting down.'
+    );
+  }
   return _ok({ server: result.server, console: result.console }, 'The server is stopped; the PC stays on.');
 }
 
@@ -101,6 +108,7 @@ const ACTIONS = {
 
 async function _pcStatus() {
   const { pc, booting } = await minecraft.status();
+  if (pc?.shuttingDown) return _ok({ pc: 'shutting_down' }, 'The PC is shutting down.');
   if (pc) return _ok({ pc: 'on' }, 'The PC is on.');
   return booting ? _ok({ pc: 'booting' }, 'The PC is booting.') : _ok({ pc: 'off' }, 'The PC is off.');
 }

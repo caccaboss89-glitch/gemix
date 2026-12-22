@@ -4,13 +4,20 @@
 // there from boot (scripts/minecraft-pc-agent.js) and answers only requests
 // carrying the shared token, over the LAN:
 //
-//   GET  /status    the server state, who is online and the address players join
+//   GET  /status    the server state, who is online, the address players join and
+//                   whether the PC is shutting down
 //   POST /start     run the server's start script, unless the server is up;
 //                   with a `requester`, the admin gets a notification when it runs
 //   POST /command   run a console command over RCON; `stop` stops the server
 //   POST /stop      save the world and stop the server
 //   GET  /log       the server log since its last start
 //   POST /shutdown  stop the server, then turn the PC off
+//
+// Whoever asks, starts, stops and shutdowns never overlap: starts asked together
+// share one launch and stops one `stop`, and a shutdown waits for the start being
+// served, then has starts and further shutdowns refused until the PC is off. They
+// are let through again if it fails, or if the PC is still on well after the
+// countdown.
 //
 // The script, server.properties and ddns.conf are read on every request, so
 // an edit to them needs no agent restart. Commands reach the server over RCON
@@ -42,6 +49,8 @@ const BODY_MAX_BYTES = 16 * 1024;
 const COMMAND_MAX_CHARS = 1_000;
 const PROBE_TIMEOUT_MS = 15_000;
 const SHUTDOWN_DELAY_S = 15;
+/** How long after the power-off the PC counts as shutting down: the countdown, then Windows closing down. */
+const SHUTDOWN_HOLD_MS = (SHUTDOWN_DELAY_S + 2 * 60) * 1000;
 const NOTICE_NAME_MAX_CHARS = 60;
 /** Registered by scripts/minecraft-pc-setup.ps1 to run scripts/minecraft-pc-notify.ps1 in the admin's session. */
 const NOTICE_TASK = 'GemiX Minecraft notice';
@@ -116,6 +125,17 @@ function createAgentHandler({
   const logFile = path.join(serverDir, 'logs', 'latest.log');
   let spawnedAt = 0;
   let stopping = false;
+  /** The start and the stop being served, null when none is. */
+  let currentStart = null;
+  let currentStop = null;
+  /** Until when a shutdown has starts refused: Infinity while it is served, 0 once it has failed. */
+  let shutdownHoldUntil = 0;
+  /** Whether that shutdown has the server stopped and is turning the PC off. */
+  let poweringOff = false;
+
+  function isHeldByShutdown() {
+    return now() < shutdownHoldUntil;
+  }
 
   function rconSettings() {
     const props = _readKeyValues(path.join(serverDir, 'server.properties'));
@@ -151,7 +171,10 @@ function createAgentHandler({
 
   async function status() {
     const pc = await probe();
-    return { ...(await serverState(pc)), address: address() };
+    const state = await serverState(pc);
+    // A shutdown still reading the state is announced only if the server is down: one that is starting refuses it.
+    const goingOff = stopping || poweringOff || state.server === 'stopped';
+    return { ...state, address: address(), shuttingDown: isHeldByShutdown() && goingOff };
   }
 
   function logSize() {
@@ -185,11 +208,23 @@ function createAgentHandler({
   }
 
   async function start(body) {
+    // Nothing is awaited before the start is registered, so that a shutdown
+    // arriving at any moment either finds it or has already refused it.
+    if (isHeldByShutdown()) {
+      throw new AgentError(409, 'shutting_down', 'The PC is shutting down; it can be started again once it is off.');
+    }
+    currentStart ??= launchIfStopped(body).finally(() => { currentStart = null; });
+    return currentStart;
+  }
+
+  async function launchIfStopped(body) {
     const current = await status();
     if (current.server === 'stopping') {
       throw new AgentError(409, 'stopping', 'The server is still stopping; start it once it is down.');
     }
     if (current.server !== 'stopped') return current;
+    // A stop still waiting to see the server exit would take the new one for it.
+    await currentStop?.catch(() => {});
     launch(scriptPath, serverDir, childEnv);
     spawnedAt = now();
     if (typeof body.requester === 'string' && body.requester.trim()) {
@@ -203,13 +238,19 @@ function createAgentHandler({
   }
 
   async function stop() {
+    // Stops asked while one is served get its outcome: a second `stop` would find RCON already closed.
+    currentStop ??= stopIfRunning().finally(() => { currentStop = null; });
+    return currentStop;
+  }
+
+  async function stopIfRunning() {
     const current = await status();
     if (current.server === 'stopped') return { ...current, console: '' };
     if (current.server === 'starting') {
       throw new AgentError(409, 'starting', 'The server is still starting; it can be stopped once it is up.');
     }
     const offset = logSize();
-    // Every stop that finds the server up sends `stop` again: a `stop` that never
+    // Every stop served with the server up sends `stop` again: a `stop` that never
     // took effect must not leave the server waiting for ever on the next attempt.
     stopping = true;
     try {
@@ -248,11 +289,21 @@ function createAgentHandler({
   }
 
   async function shutdown() {
-    const current = await status();
-    let stopped = null;
-    if (current.server !== 'stopped') stopped = await stop();
-    await powerOff();
-    return { shuttingDown: true, console: stopped?.console || '' };
+    // Nothing is awaited between finding no start being served and holding the next ones back.
+    while (currentStart) await currentStart.catch(() => {});
+    if (isHeldByShutdown()) throw new AgentError(409, 'shutting_down', 'The PC is already shutting down.');
+    shutdownHoldUntil = Infinity;
+    poweringOff = false;
+    try {
+      const stopped = await stop();
+      poweringOff = true;
+      await powerOff();
+      shutdownHoldUntil = now() + SHUTDOWN_HOLD_MS;
+      return { shuttingDown: true, console: stopped.console };
+    } catch (err) {
+      shutdownHoldUntil = 0;
+      throw err;
+    }
   }
 
   const routes = {
