@@ -16,7 +16,7 @@
 
 import { once } from 'node:events';
 import pkg from 'whatsapp-web.js';
-const { Client, LocalAuth } = pkg;
+const { Client, LocalAuth, WAState } = pkg;
 import puppeteer from 'puppeteer';
 import qrcode from 'qrcode-terminal';
 import constants from '../../config/constants.js';
@@ -35,6 +35,7 @@ const MAX_INITIALIZE_ATTEMPTS = 5;
 const INITIALIZE_CALL_TIMEOUT_MS = AUTH_TIMEOUT_MS + 30_000;
 const PROTOCOL_TIMEOUT_MS = 120_000;
 const shutdownByClient = new WeakMap();
+const statusByClient = new WeakMap();
 
 /**
  * Which browser binary Puppeteer launches, resolved once per process.
@@ -122,6 +123,10 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
   let browserDisconnected = null;
   let livenessCheckInFlight = false;
   let readyWatchdog = null;
+  // The last connection state WhatsApp Web reported since the client was ready, if any.
+  let connectionState = null;
+  // Set when the page of a ready client is found without whatsapp-web.js in it.
+  let hooksLost = false;
 
   const clearReconnectTimer = () => {
     if (reconnectTimer) {
@@ -153,6 +158,9 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
    * detaches, produces no event at all: the client keeps its cached `info`,
    * reports ready, and silently stops receiving messages until the process is
    * restarted by hand. This is the only thing that notices.
+   *
+   * A page that WhatsApp Web reloads answers too, but has lost whatsapp-web.js
+   * until its next `ready`: each round records it for whatsAppClientStatus.
    */
   const startLivenessMonitor = () => {
     clearLivenessTimer();
@@ -175,7 +183,12 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
       }
       livenessCheckInFlight = true;
       try {
-        await withPromiseTimeout(client.pupPage.evaluate(() => true), PROTOCOL_TIMEOUT_MS, 'WhatsApp liveness check');
+        const hooked = await withPromiseTimeout(
+          client.pupPage.evaluate(() => typeof globalThis.WWebJS !== 'undefined'),
+          PROTOCOL_TIMEOUT_MS,
+          'WhatsApp liveness check'
+        );
+        if (!hooked) hooksLost = true;
       } catch (err) {
         if (!shuttingDown) requestFatalRecovery('WhatsApp Web page unresponsive', err);
       } finally {
@@ -253,6 +266,8 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
     clearReadyWatchdog();
     clearReconnectTimer();
     startLivenessMonitor();
+    connectionState = null;
+    hooksLost = false;
     initializeInProgress = false;
     reconnectAttempts = 0;
     waitingForQr = false;
@@ -261,6 +276,12 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
       Promise.resolve().then(() => onReady(client))
         .catch(err => requestFatalRecovery('ready callback failed', err));
     }
+  });
+
+  // A page that loses WhatsApp and tries to get back reports it here alone,
+  // with no `disconnected`: whatsAppClientStatus tells it from this.
+  client.on('change_state', (state) => {
+    connectionState = state;
   });
 
   client.on('auth_failure', (msg) => {
@@ -363,6 +384,11 @@ function startWhatsAppLifecycle(client, { clientId, log, messageEvent, onMessage
     shutdownPromise = Promise.resolve().then(() => client.destroy());
     return shutdownPromise;
   });
+  statusByClient.set(client, () => {
+    if (waitingForQr) return 'linking';
+    const connected = !connectionState || connectionState === WAState.CONNECTED;
+    return livenessTimer && !hooksLost && connected ? 'ready' : 'connecting';
+  });
 
   void initializeClient();
   return client;
@@ -378,5 +404,17 @@ async function shutdownWhatsAppClient(client) {
   if (typeof client.destroy === 'function') await client.destroy();
 }
 
-export { createWhatsAppClient, startWhatsAppLifecycle, shutdownWhatsAppClient };
+/**
+ * Whether a client is connected to WhatsApp right now, which `client.info` does
+ * not tell: it outlives a disconnect.
+ *
+ * @param {object|null} client
+ * @returns {'ready'|'linking'|'connecting'} 'linking' while the phone must link;
+ *   'connecting' at any other time it is not ready, and for a client without this lifecycle
+ */
+function whatsAppClientStatus(client) {
+  return statusByClient.get(client)?.() ?? 'connecting';
+}
+
+export { createWhatsAppClient, startWhatsAppLifecycle, shutdownWhatsAppClient, whatsAppClientStatus };
 export { _isReady as isWaClientReady };

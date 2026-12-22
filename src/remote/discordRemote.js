@@ -1,10 +1,12 @@
 // src/remote/discordRemote.js
 //
 // The emergency remote's connection to Discord. It registers the commands and
-// answers them over HTTP, and hears them from the gateway. It must outlive the
-// troubles of the network: Discord ends it only by refusing the bot's token.
+// answers them over HTTP, and hears them from the gateway; from its sign-in on
+// it also keeps the watch on GemiX's WhatsApp. It must outlive the troubles of
+// the network: Discord ends it only by refusing the bot's token.
 // Importing this module connects to nothing; scripts/discord-remote.js runs it.
 
+import path from 'node:path';
 import { REST } from '@discordjs/rest';
 import { WebSocketManager, WebSocketShardEvents } from '@discordjs/ws';
 import {
@@ -14,11 +16,21 @@ import {
   MessageFlags,
   Routes
 } from 'discord-api-types/v10';
+import constants from '../config/constants.js';
 import envConfig from '../config/env.js';
 import { minecraft as controller } from '../minecraft/controller.js';
 import { createLogger } from '../utils/logger.js';
 import { errorMessage } from './errorMessage.js';
 import { commandDefinitions, createInteractionHandler } from './remoteCommands.js';
+import {
+  POLL_MS,
+  PROBE_TIMEOUT_MS,
+  createHealthProbe,
+  createOwnerNotifier,
+  createWatchStore,
+  createWhatsAppWatch,
+  healthUrl
+} from './whatsappWatch.js';
 
 const log = createLogger('DiscordRemote');
 
@@ -33,6 +45,8 @@ const MAX_RETRY_MS = 60_000;
 const CLOSE_TIMEOUT_MS = 1_000;
 /** The longest message Discord takes. */
 const CONTENT_MAX_CHARS = 2_000;
+/** Where the watch on WhatsApp keeps whether it has alerted the owner. */
+const WATCH_FILE = path.join(constants.DATA_DIR, 'remoteWatch.json');
 
 const TOKEN_REFUSED = 'Discord refused the bot token: check DISCORD_BOT_TOKEN in .env.';
 
@@ -72,6 +86,21 @@ function createResponder(rest) {
   };
 }
 
+/** The watch on GemiX's WhatsApp. Its clock only runs forward: setting the machine's time raises no alert. */
+function createOwnerWatch({ rest, ownerId }) {
+  return createWhatsAppWatch({
+    probe: createHealthProbe({
+      url: healthUrl(envConfig.GEMIX_NOTIFY_BIND, envConfig.INTERNAL_SERVER_PORT),
+      secret: envConfig.GEMIX_NOTIFY_SECRET,
+      timeoutMs: PROBE_TIMEOUT_MS
+    }),
+    notify: createOwnerNotifier({ rest, ownerId }),
+    store: createWatchStore(WATCH_FILE),
+    now: () => performance.now(),
+    log
+  });
+}
+
 /**
  * The remote, not yet connected.
  *
@@ -86,6 +115,7 @@ function createDiscordRemote({
   minecraft = controller,
   rest = new REST().setToken(token),
   gateway = new WebSocketManager({ token, rest, intents: 0 }),
+  watch = createOwnerWatch({ rest, ownerId }),
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 } = {}) {
   const handle = createInteractionHandler({
@@ -94,6 +124,18 @@ function createDiscordRemote({
     respond: createResponder(rest),
     replyBudgetMs: REPLY_BUDGET_MS
   });
+
+  let watchTimer = null;
+
+  /**
+   * Watch GemiX's WhatsApp from now on. The timer does not keep the process
+   * alive: a remote whose gateway has given up must end, to be started again.
+   */
+  function startWatch() {
+    watchTimer = setInterval(() => void watch.tick(), POLL_MS);
+    watchTimer.unref();
+    void watch.tick();
+  }
 
   /** Repeat a start-up call until it succeeds; it rejects only when the token is refused. */
   async function insist(what, call) {
@@ -148,7 +190,7 @@ function createDiscordRemote({
   }
 
   /**
-   * Sign in, register the commands and serve them.
+   * Sign in, register the commands, start the watch and serve the commands.
    * @returns {Promise<never>} rejects when Discord refuses the bot's token, and only then
    */
   async function run() {
@@ -157,6 +199,7 @@ function createDiscordRemote({
       rest.put(Routes.applicationCommands(id), { body: commandDefinitions() })
     ));
     log.info('Commands registered');
+    startWatch();
     // connect() takes what it needs from this answer, and without a session left it would give up for good.
     await insist('Asking for the gateway', async () => {
       const { session_start_limit: limit } = await gateway.fetchGatewayInformation();
@@ -166,8 +209,9 @@ function createDiscordRemote({
     return stayConnected();
   }
 
-  /** Close the gateway, without waiting long for Discord to agree. */
+  /** End the watch and close the gateway, without waiting long for Discord to agree. */
   async function stop() {
+    clearInterval(watchTimer);
     await Promise.race([gateway.destroy({ reason: 'The remote is stopping' }), sleep(CLOSE_TIMEOUT_MS)]);
   }
 

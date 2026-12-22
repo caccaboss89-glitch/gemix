@@ -1,7 +1,7 @@
 /**
  * The emergency remote (src/remote): from Discord it turns the admin's PC and
  * its Minecraft server on and off when WhatsApp is down, for the one account of
- * DISCORD_OWNER_ID.
+ * DISCORD_OWNER_ID, and writes to that account when GemiX stays off WhatsApp.
  *
  * Runs as a process of its own, so that it works while GemiX is down, and from
  * the repository root, so that it reads the same .env.

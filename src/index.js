@@ -23,7 +23,7 @@ import {
 import { resolveProviderProfile } from './ai/providers/providerProfile.js';
 import { runProviderPreflight, logFeatureBindings } from './ai/providers/preflight.js';
 import { initApiLogRetention } from './ai/apiLogs.js';
-import { shutdownWhatsAppClient } from './platforms/whatsapp/client.js';
+import { shutdownWhatsAppClient, whatsAppClientStatus } from './platforms/whatsapp/client.js';
 import { isWaLifecycleRestartError, isWaPairingCodeError } from './utils/waPuppeteer.js';
 import { beginTermination } from './utils/processLifecycle.js';
 import { settleWithDeadline } from './utils/shutdownDeadline.js';
@@ -161,7 +161,7 @@ runStartupCleanup();
   workspaceRuntime.init();
   initApiLogRetention();
   startScheduler();
-  startInternalNotifyServer();
+  startInternalNotifyServer({ whatsAppStatus: () => whatsAppClientStatus(dedicatedWaClient) });
   await startTempFileServer();
 })().catch((err) => {
   log.error('Startup failed:', err);
