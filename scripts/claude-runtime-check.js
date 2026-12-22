@@ -247,10 +247,15 @@ function noteMessage(seen, message) {
   } else if (message.type === 'result') seen.result = message;
 }
 
+/** What the turn answered, in writing or by voice. */
+function replyText({ reply }) {
+  return reply?.text || reply?.voiceTranscriptText || '';
+}
+
 /** The checks every turn has to pass, whatever it asked. */
 function checkTurn(seen) {
   const { label, result } = seen;
-  const text = seen.reply?.text || '';
+  const text = replyText(seen);
   console.log(`\n${label}: ${seen.ms} ms, ${result?.num_turns ?? '?'} model request(s), `
     + `${seen.batches.length} tool round(s), ${seen.mcpCalls.length} tool call(s)`);
   console.log(`      reply: ${JSON.stringify(text.slice(0, 240))}`);
@@ -350,7 +355,7 @@ try {
   });
   const historyTurn = await sessions.turn('WA personal, answer from the history', personal);
   checkTurn(historyTurn);
-  check(`${historyTurn.label}: GemiX's earlier reply is read as its own`, /briciola/i.test(historyTurn.reply?.text || ''));
+  check(`${historyTurn.label}: GemiX's earlier reply is read as its own`, /briciola/i.test(replyText(historyTurn)));
   lastRateLimits.push(historyTurn.rateLimit);
 
   // Dedicated WhatsApp, private: three reads in one batch, one of them an image.
@@ -371,8 +376,8 @@ try {
   check(`${batchTurn.label}: a parallel batch is one round`, batchTurn.batches.some(ids => ids.length >= 2),
     `batches of ${batchTurn.batches.map(ids => ids.length).join(', ') || 'none'}`);
   check(`${batchTurn.label}: tool results and the image reach the model`,
-    /zebra/i.test(batchTurn.reply?.text || '') && /kiwi/i.test(batchTurn.reply?.text || '')
-      && /\bred\b|ross[oa]/i.test(batchTurn.reply?.text || ''));
+    /zebra/i.test(replyText(batchTurn)) && /kiwi/i.test(replyText(batchTurn))
+      && /\bred\b|ross[oa]/i.test(replyText(batchTurn)));
   lastRateLimits.push(batchTurn.rateLimit);
 
   // Dedicated WhatsApp, private: the round cap is one, so the first round wraps up.
@@ -437,7 +442,7 @@ try {
   }
   checkTurn(liveTurn);
   check(`${liveTurn.label}: the message arrives after the first round`, (liveTurn.notes[0] || '').includes('ANANAS'));
-  check(`${liveTurn.label}: the reply takes it into account`, /ananas/i.test(liveTurn.reply?.text || ''));
+  check(`${liveTurn.label}: the reply takes it into account`, /ananas/i.test(replyText(liveTurn)));
   lastRateLimits.push(liveTurn.rateLimit);
 
   const projects = path.join(profile.claudeAgent.configDir, 'projects');
