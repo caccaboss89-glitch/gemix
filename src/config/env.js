@@ -242,7 +242,7 @@ export default {
   TTS_VOICE: /^female$/i.test(process.env.TTS_VOICE || '') ? 'female' : 'male',
 
   // The emergency remote (src/remote): the token it signs in with, and the one
-  // Discord account it obeys.
+  // Discord account it obeys and writes to.
   DISCORD_BOT_TOKEN: process.env.DISCORD_BOT_TOKEN,
   DISCORD_OWNER_ID,
 
@@ -257,7 +257,8 @@ export default {
   // loopback: a deployment that wants those alerts sets this to the Docker
   // bridge gateway the proxy sees (typically 172.17.0.1).
   GEMIX_NOTIFY_BIND: process.env.GEMIX_NOTIFY_BIND || '127.0.0.1',
-  // Port of that server, taken from GEMIX_NOTIFY_URL: the server listens on it.
+  // Port of that server, taken from GEMIX_NOTIFY_URL: the server listens on it
+  // and the emergency remote (src/remote) asks it there about WhatsApp.
   INTERNAL_SERVER_PORT,
   GEMIX_PUBLIC_ATTACHMENT_BASE_URL: process.env.GEMIX_PUBLIC_ATTACHMENT_BASE_URL,
   GEMIX_TEMP_FILE_PORT,

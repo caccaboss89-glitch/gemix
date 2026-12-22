@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
-import { startWhatsAppLifecycle, shutdownWhatsAppClient } from '../src/platforms/whatsapp/client.js';
+import { startWhatsAppLifecycle, shutdownWhatsAppClient, whatsAppClientStatus } from '../src/platforms/whatsapp/client.js';
 
 // Puppeteer's Browser exposes on/once/off/emit but not removeListener. Its
 // Chrome process keeps the profile locked until it exits, whether or not the
@@ -185,4 +185,77 @@ test('a stuck ready-client liveness probe cannot leave WhatsApp silently offline
   t.mock.timers.tick(120_000);
   await setImmediate();
   assert.deepEqual(failures, ['WhatsApp Web page unresponsive']);
+});
+
+test('the status of a WhatsApp client follows its linking, its connection and its loss', async t => {
+  const { client, failures } = start(t, async () => {});
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+  await setImmediate();
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+  client.emit('qr', 'test-qr');
+  assert.equal(whatsAppClientStatus(client), 'linking');
+  client.emit('authenticated');
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+  client.emit('code', 'ABCD-1234');
+  assert.equal(whatsAppClientStatus(client), 'linking');
+  client.emit('ready');
+  assert.equal(whatsAppClientStatus(client), 'ready');
+  client.emit('disconnected', 'connection lost');
+  assert.ok(client.info.wid._serialized);
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+  t.mock.timers.tick(1000);
+  await setImmediate();
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+  client.emit('qr', 'test-qr');
+  assert.equal(whatsAppClientStatus(client), 'linking');
+  client.emit('ready');
+  assert.equal(whatsAppClientStatus(client), 'ready');
+  assert.deepEqual(failures, []);
+});
+
+test('a ready WhatsApp client whose page loses the connection is not ready until it is back', async t => {
+  const { client, failures } = start(t, async () => {});
+  await setImmediate();
+  client.emit('change_state', 'OPENING');
+  client.emit('ready');
+  assert.equal(whatsAppClientStatus(client), 'ready');
+  for (const state of ['OPENING', 'PAIRING', 'TIMEOUT']) {
+    client.emit('change_state', state);
+    assert.equal(whatsAppClientStatus(client), 'connecting', state);
+    client.emit('change_state', 'CONNECTED');
+    assert.equal(whatsAppClientStatus(client), 'ready', state);
+  }
+  client.emit('change_state', 'TIMEOUT');
+  client.emit('ready');
+  assert.equal(whatsAppClientStatus(client), 'ready');
+  assert.deepEqual(failures, []);
+});
+
+test('a WhatsApp client that failed is never ready again', async t => {
+  const { client, failures } = start(t, async () => {});
+  await setImmediate();
+  client.emit('ready');
+  client.pupBrowser.emit('disconnected');
+  await setImmediate();
+  assert.deepEqual(failures, ['Chromium disconnected']);
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+  client.emit('ready');
+  client.emit('change_state', 'CONNECTED');
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+});
+
+test('a WhatsApp client that was shut down is never ready again', async t => {
+  const { client } = start(t, async () => {});
+  await setImmediate();
+  client.emit('ready');
+  await shutdownWhatsAppClient(client);
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+  client.emit('ready');
+  assert.equal(whatsAppClientStatus(client), 'connecting');
+});
+
+test('a client without the WhatsApp lifecycle counts as connecting', () => {
+  for (const client of [null, undefined, new EventEmitter()]) {
+    assert.equal(whatsAppClientStatus(client), 'connecting');
+  }
 });

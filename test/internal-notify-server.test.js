@@ -1,8 +1,8 @@
 // test/internal-notify-server.test.js
 //
 // The internal HTTP server of the bot, on a free port of this machine: what it
-// takes from the sandbox proxy, whom it refuses, and where it listens. The
-// alerts it forwards stop at a fake notifier.
+// takes from the sandbox proxy, what it tells of WhatsApp, whom it refuses, and
+// where it listens. The alerts it forwards stop at a fake notifier.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -86,6 +86,24 @@ test('with a secret, a notification needs it', async (t) => {
   assert.deepEqual(forwarded, [['proxy', 'quota']]);
 });
 
+test('GET /health tells the state WhatsApp is in at that moment', async (t) => {
+  let status;
+  const { call, forwarded } = await serve(t, open, { whatsAppStatus: () => status });
+  for (status of ['connecting', 'linking', 'ready', 'connecting']) {
+    assert.deepEqual(await call('GET', '/health'), { status: 200, text: `{"whatsapp":"${status}"}` });
+  }
+  assert.deepEqual(forwarded, []);
+});
+
+test('with a secret, GET /health needs it', async (t) => {
+  const { call } = await serve(t, guarded, { whatsAppStatus: () => 'ready' });
+  for (const headers of [{}, { 'x-notify-secret': 'wrong' }, { 'x-notify-secret': '' }]) {
+    assert.deepEqual(await call('GET', '/health', { headers }), { status: 403, text: 'forbidden' });
+  }
+  const headers = { 'x-notify-secret': SECRET };
+  assert.deepEqual(await call('GET', '/health', { headers }), { status: 200, text: '{"whatsapp":"ready"}' });
+});
+
 test('any other request is not found, with or without a secret', async (t) => {
   for (const server of [open, guarded]) {
     const { call } = await serve(t, server);
@@ -99,8 +117,8 @@ test('any other request is not found, with or without a secret', async (t) => {
 test('it listens on the configured address and port, once', (t) => {
   t.after(() => open.stopInternalNotifyServer().catch(() => {}));
   const listen = t.mock.method(net.Server.prototype, 'listen', () => {});
-  const server = open.startInternalNotifyServer();
-  assert.equal(open.startInternalNotifyServer(), server);
+  const server = open.startInternalNotifyServer({});
+  assert.equal(open.startInternalNotifyServer({}), server);
   assert.deepEqual(listen.mock.calls.map(call => call.arguments.slice(0, 2)), [[env.INTERNAL_SERVER_PORT, '127.0.0.1']]);
 });
 
