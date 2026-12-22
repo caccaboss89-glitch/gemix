@@ -232,7 +232,7 @@ const CASES = {
       groupParticipants: MOCK_GROUP_PARTICIPANTS
     }
   },
-  16: {
+  12: {
     label: 'WA dedicated private — non-admin active (media quota, no phone field)',
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
@@ -243,7 +243,7 @@ const CASES = {
       userWorkspace: EMPTY_WORKSPACE
     }
   },
-  17: {
+  13: {
     label: 'WA dedicated private — custom settings older than a month (renewal notice due)',
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
@@ -261,7 +261,7 @@ const CASES = {
       userWorkspace: EMPTY_WORKSPACE
     }
   },
-  19: {
+  14: {
     label: 'WA dedicated private — generic provider (baseline media backends)',
     // Same chat as xAI case 6, on a provider with no X search and no video service:
     // those tools are absent rather than present-and-failing, and generate_image
@@ -276,10 +276,10 @@ const CASES = {
       userWorkspace: EMPTY_WORKSPACE
     }
   },
-  // The Claude subscription runs the same chat as cases 6 and 19 on the Claude
+  // The Claude subscription runs the same chat as cases 6 and 14 on the Claude
   // Agent runtime: the baseline provider block plus its reply-channel and history
   // lines, the conversation as one user message, the tools over MCP.
-  21: {
+  15: {
     label: 'WA dedicated private — Claude subscription (Claude Agent runtime)',
     deployment: { provider: 'claude', cloudflare: true },
     ctx: {
@@ -293,7 +293,7 @@ const CASES = {
   },
   // A listed Minecraft player who is not an active member: the server tools
   // follow the player list, not membership, and stay deferred.
-  23: {
+  16: {
     label: 'WA dedicated group — non-active Minecraft player',
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
@@ -309,7 +309,7 @@ const CASES = {
   },
   // The admin on the player list: the server tools point to pc_power, which
   // the admin holds whether listed or not (case 1).
-  24: {
+  17: {
     label: 'WA dedicated private — admin Minecraft player',
     ctx: {
       platform: PLATFORM_WA_DEDICATED,
