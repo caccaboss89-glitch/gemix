@@ -20,7 +20,7 @@ import { SYSTEM_TOOL_EXECUTORS } from '../src/tools/executors/system.js';
 import { getWorkspaceMetaDir } from '../src/utils/workspaceId.js';
 
 const CHAT_ID = `executor-delegation-${process.pid}`;
-const DISCORD_CTX = { platform: constants.PLATFORM_DISCORD, chatId: CHAT_ID };
+const DISCORD_CTX = { platform: constants.PLATFORM_DISCORD, chatId: CHAT_ID, waJid: CHAT_ID };
 
 after(() => {
   fs.rmSync(getWorkspaceMetaDir(`user:${CHAT_ID}`), { recursive: true, force: true });

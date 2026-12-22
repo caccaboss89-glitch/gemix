@@ -17,12 +17,8 @@
 // the current request: it comes back as an ordinary role:user item on the next
 // turn, in its own place in the rebuilt history, exactly as it always did.
 //
-// Which messages get held is the platform's call, made when the turn opens its
-// inbox. WhatsApp reaches this module only for messages that already addressed
-// GemiX — the adapters require a mention or a reply — so it holds them all. A
-// Discord thread has no such gate: every message in it starts a turn, so a turn
-// there holds only what its own speaker adds, and the rest of the room carrying
-// on is left to the next turn's history.
+// Whoever sent it, a message that gets here already addressed GemiX — in a group
+// the adapter requires a mention or a reply — so all of them are held.
 
 import { formatLabeledUserContent } from './text.js';
 
@@ -35,24 +31,21 @@ const MAX_TEXT_CHARS = 1000;
 /** Stand-in for a message whose only content is a file GemiX has not ingested. */
 const MEDIA_ONLY_TEXT = '[sent a file — you will see it in the history next turn]';
 
-/** Map<chatKey, { messages, overflow, onlySenderId, wipeNoticeSent }> */
+/** Map<chatKey, { messages, overflow, wipeNoticeSent }> */
 const _inboxes = new Map();
 
-function _newInbox(onlySenderId = null) {
-  return { messages: [], overflow: 0, onlySenderId, wipeNoticeSent: false };
+function _newInbox() {
+  return { messages: [], overflow: 0, wipeNoticeSent: false };
 }
 
 /**
  * Start a turn's inbox, dropping whatever the previous one left behind.
  *
  * @param {string} chatKey - the chat's lock key
- * @param {object} [opts]
- * @param {string|null} [opts.onlySenderId] - hold only this sender's messages;
- *   null holds everyone's
  */
-function openLiveInbox(chatKey, { onlySenderId = null } = {}) {
+function openLiveInbox(chatKey) {
   if (!chatKey) return;
-  _inboxes.set(chatKey, _newInbox(onlySenderId || null));
+  _inboxes.set(chatKey, _newInbox());
 }
 
 /**
@@ -77,20 +70,16 @@ function claimWipeNotice(chatKey) {
  * @param {string} chatKey - the chat's lock key
  * @param {object} message
  * @param {string} message.userName - who sent it
- * @param {string} [message.senderId] - platform id, matched against the
- *   restriction the turn opened its inbox with
  * @param {string} [message.text] - body as the platform delivered it
  * @param {number} [message.timestampMs]
  * @param {boolean} [message.hasMedia]
  * @returns {number} this message's place in the hold, or 0 when it was not
- *   held: no chat, another speaker's message in a restricted inbox, or past
- *   the cap, where it is only counted
+ *   held: no chat, or past the cap, where it is only counted
  */
 function recordLiveMessage(chatKey, message) {
   if (!chatKey || !message) return 0;
   const entry = _inboxes.get(chatKey) || _newInbox();
   if (!_inboxes.has(chatKey)) _inboxes.set(chatKey, entry);
-  if (entry.onlySenderId && message.senderId !== entry.onlySenderId) return 0;
 
   if (entry.messages.length >= MAX_LIVE_MESSAGES) {
     entry.overflow += 1;
@@ -112,8 +101,8 @@ function recordLiveMessage(chatKey, message) {
  * message is shown to the model exactly once.
  *
  * The inbox itself stays open: the turn draining it is still running, and the
- * sender restriction and the wipe notice it was opened with have to survive
- * into its next round. Only clearLiveMessages ends it.
+ * wipe notice claimed in it has to survive into its next round. Only
+ * clearLiveMessages ends it.
  *
  * @param {string} chatKey
  * @returns {{ messages: Array<object>, overflow: number }}

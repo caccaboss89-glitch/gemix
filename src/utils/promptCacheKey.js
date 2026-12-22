@@ -15,7 +15,6 @@ function _sanitize(part) {
 
 function _mainKeyFromParts(platform, isGroup, storageId) {
   const safe = _sanitize(storageId);
-  if (platform === constants.PLATFORM_DISCORD) return `dc_${safe}`;
   if (platform === constants.PLATFORM_WA_PERSONAL) return `wa_personal_${safe}`;
   if (isGroup) return `wa_group_${safe}`;
   return `wa_priv_${safe}`;
@@ -26,7 +25,7 @@ function _capKey(key) {
 }
 
 /**
- * Main-brain prompt_cache_key from handler context (all platforms).
+ * Main-brain prompt_cache_key from handler context.
  * @param {object|null} ctx - handler ctx (platform, chatId, groupId, waJid, isGroup, …)
  * @returns {string|null}
  */

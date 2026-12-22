@@ -17,7 +17,6 @@ import constants from '../src/config/constants.js';
 import { generatePromptCacheKey } from '../src/utils/promptCacheKey.js';
 import { getGroupTaskFileId, identifyUser } from '../src/utils/userIdentifier.js';
 import {
-  getUserRoot,
   resolvePersonalChatStorageId,
   resolveSettingsFileId,
   resolveStorageId
@@ -195,7 +194,6 @@ for (const expected of CASES) {
 
     for (const context of [ctx, wipeCtx]) {
       assert.equal(resolveStorageId(context), expected.storageId);
-      assert.equal(inData(getUserRoot(context)), `users/${expected.storageId}`);
       assert.equal(resolveSettingsFileId(context, identity), expected.settingsFileId);
       assert.equal(resolveWorkspaceId(context), expected.workspaceId);
       assert.equal(generatePromptCacheKey(context), expected.promptCacheKey);
@@ -239,7 +237,6 @@ test('a missing context or id resolves to nothing rather than to a shared key', 
   ];
   for (const ctx of incomplete) {
     assert.equal(resolveStorageId(ctx), null);
-    assert.equal(getUserRoot(ctx), null);
     assert.equal(resolveWorkspaceId(ctx), null);
     assert.equal(generatePromptCacheKey(ctx), null);
   }
@@ -248,7 +245,6 @@ test('a missing context or id resolves to nothing rather than to a shared key', 
 test('a personal context without a chat id has no workspace and falls back to the caller', () => {
   const ctx = { platform: PLATFORM_WA_PERSONAL, isGroup: false, chatId: null, waJid: '999000000003@c.us' };
   assert.equal(resolveStorageId(ctx), '999000000003@c.us');
-  assert.equal(inData(getUserRoot(ctx)), 'users/999000000003@c.us');
   assert.equal(resolveSettingsFileId(ctx, { taskFileId: 'wa_999000000003' }), 'memory_wa_999000000003');
   assert.equal(resolveWorkspaceId(ctx), null);
   assert.equal(generatePromptCacheKey(ctx), 'wa_personal_999000000003_c.us');

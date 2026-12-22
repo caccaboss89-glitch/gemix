@@ -33,10 +33,8 @@ test('a quoted WhatsApp chain shares the caller LID roster and cache at every de
   const result = await processWhatsAppQuotedReply(
     current,
     'chat@g.us',
-    'chat@g.us',
     new Set(['immediate', 'oldest']),
     true,
-    undefined,
     { lidCtx }
   );
 
@@ -51,7 +49,6 @@ test('a long quoted message is capped without truncating the new message', async
 
   const result = await processWhatsAppQuotedReply(
     current,
-    'chat@c.us',
     'chat@c.us',
     new Set(['quoted'])
   );

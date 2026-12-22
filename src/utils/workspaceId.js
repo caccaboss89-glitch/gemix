@@ -21,8 +21,7 @@ import { resolveStorageId  } from './userPaths.js';
  */
 function resolveWorkspaceId(ctx) {
   if (!ctx) return null;
-  const isWhatsApp = constants.isWhatsAppPlatform(ctx.platform);
-  if (isWhatsApp && ctx.isGroup && ctx.groupId) {
+  if (ctx.isGroup && ctx.groupId) {
     return `group:${ctx.groupId}`;
   }
   if (ctx.platform === constants.PLATFORM_WA_PERSONAL) {

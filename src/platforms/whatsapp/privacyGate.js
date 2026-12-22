@@ -10,7 +10,7 @@
 //      the gate returns before history and media ingress run.
 //
 // Anything else returns null and the turn proceeds normally, so continuing the
-// conversation is the acceptance the notice describes. Discord has no gate.
+// conversation is the acceptance the notice describes.
 
 import {
   PRIVACY_WIPE_COMMAND,

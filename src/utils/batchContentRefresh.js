@@ -12,7 +12,6 @@ import { groupWhatsAppBatchEntries  } from './waAlbumGroup.js';
 
 /**
  * Normalize content parts for handler / history: bare string when text-only.
- * Shared by WhatsApp + Discord batch materialization.
  * @param {Array} parts
  * @returns {string|Array}
  */
@@ -110,37 +109,4 @@ async function materializeWhatsAppBatchContent(entries, opts) {
   return mergeBatchUnitsToContent(units, latest);
 }
 
-/**
- * Discord batch materialization (same API shape as WhatsApp).
- * Each Discord message is already one logical unit (native multi-attach on a
- * single Message); every message in the debounce window is fused into the
- * single content of the turn.
- *
- * @param {Array} entries - batch entries with .msg and .userName
- * @param {(entry: object, recentMessageIds: Set|null) => Promise<Array>} buildParts
- *   async builder for one message's contentParts
- * @param {{ recentMessageIds?: Set|null, pickLatest?: object|null }} [opts]
- * @returns {Promise<{ content: string|Array, latestEntry: object|null }>}
- */
-async function materializeDiscordBatchContent(entries, buildParts, opts = {}) {
-  const list = Array.isArray(entries) ? entries.filter((e) => e?.msg) : [];
-  if (list.length === 0) {
-    return { content: '', latestEntry: null };
-  }
-  const recentMessageIds = opts.recentMessageIds || null;
-  const latest = opts.pickLatest || pickLatestBatchEntry(list) || list[list.length - 1];
-  const units = [];
-  for (const ent of list) {
-    const parts = await buildParts(ent, recentMessageIds);
-    units.push({
-      content: finalizeBatchContentParts(parts),
-      entry: ent
-    });
-  }
-  return mergeBatchUnitsToContent(units, latest);
-}
-
-export {
-  materializeWhatsAppBatchContent,
-  materializeDiscordBatchContent
-};
+export { materializeWhatsAppBatchContent };

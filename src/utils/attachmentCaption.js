@@ -1,7 +1,7 @@
 // src/utils/attachmentCaption.js
 //
 // Strip auto-filled attachment filenames from message bodies (WhatsApp puts
-// the document name in .body when there is no caption; Discord rarely does).
+// the document name in .body when there is no caption).
 
 import { sanitizeFilename  } from './text.js';
 

@@ -70,11 +70,9 @@ async function _resolveInitialText(messages, isGroup) {
 async function _prependQuote({
   messages,
   primaryMsg,
-  chatId,
   userId,
   recentMessageIds,
   isGroup,
-  platform,
   includeQuotedMedia,
   workspaceId,
   lidCtx,
@@ -86,11 +84,9 @@ async function _prependQuote({
   if (!quoteMsg) return { quoteMsg, text };
   const quoted = await processWhatsAppQuotedReply(
     quoteMsg,
-    chatId,
     userId,
     recentIds,
     isGroup,
-    platform,
     { includeQuotedMedia, workspaceId, lidCtx }
   );
   if (quoted?.prefix) text = quoted.prefix + text;
@@ -153,11 +149,9 @@ async function buildIncomingContentPartsFromMessages(
   const quoted = await _prependQuote({
     messages,
     primaryMsg,
-    chatId,
     userId,
     recentMessageIds,
     isGroup,
-    platform,
     includeQuotedMedia: options.includeQuotedMedia !== false,
     workspaceId,
     lidCtx: initial.lidCtx,
@@ -186,4 +180,4 @@ async function buildIncomingContentPartsFromMessages(
   return contentParts;
 }
 
-export { buildIncomingContentPartsFromMessages, processCurrentMedia };
+export { buildIncomingContentPartsFromMessages };

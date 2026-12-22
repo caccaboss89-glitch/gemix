@@ -10,8 +10,6 @@
 // once in private chats on the dedicated account.
 // The wipe command removes the entry, which is why refusing the terms brings
 // the notice back if the person writes in that private chat again.
-//
-// Discord is deliberately out of scope: nothing there reads or writes this file.
 
 import fs from 'fs';
 import path from 'path';

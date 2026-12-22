@@ -56,8 +56,6 @@ const REQUIRED = [
   'OPENROUTER_API_KEY',
   'MUSIC_MODEL',
   'OPENROUTER_HTTP_REFERER',
-  'DISCORD_BOT_TOKEN',
-  'GUILD_ID',
   'BOT_EMAIL',
   'BOT_PASS',
   'MUSIC_WRAP_PASSWORD',
@@ -234,10 +232,11 @@ export default {
   // exist: both TTS backends map them to their own voices (media/ttsVoices.js).
   TTS_VOICE: /^female$/i.test(process.env.TTS_VOICE || '') ? 'female' : 'male',
 
+  // The emergency remote (src/remote): the token it signs in with, and the one
+  // Discord account it obeys.
   DISCORD_BOT_TOKEN: process.env.DISCORD_BOT_TOKEN,
-  // The one Discord account the emergency remote obeys (src/remote).
   DISCORD_OWNER_ID,
-  GUILD_ID: process.env.GUILD_ID,
+
   BOT_EMAIL: process.env.BOT_EMAIL,
   BOT_PASS: process.env.BOT_PASS,
   MUSIC_WRAP_PASSWORD: process.env.MUSIC_WRAP_PASSWORD,

@@ -15,7 +15,6 @@
 //   clearCallNotifications(ctx)       - called in the finally block of handleMessage
 
 import { createLogger  } from './logger.js';
-import constants from '../config/constants.js';
 
 const log = createLogger('NotificationDedup');
 
@@ -33,12 +32,7 @@ const _notified = new Set();
  * @returns {string}
  */
 function getChatKey(ctx) {
-  if (!ctx) return 'unknown:unknown';
-  if (ctx.platform === constants.PLATFORM_DISCORD) return `${constants.PLATFORM_DISCORD}:${ctx.chatId || 'unknown'}`;
-  if (constants.isWhatsAppPlatform(ctx.platform)) {
-    return `${ctx.platform}:${ctx.chatId || ctx.groupId || ctx.userId || 'unknown'}`;
-  }
-  return `${ctx.platform || 'unknown'}:${ctx.chatId || ctx.userId || 'unknown'}`;
+  return `${ctx?.platform || 'unknown'}:${ctx?.chatId || ctx?.groupId || ctx?.userId || 'unknown'}`;
 }
 
 // -- Dedup API -------------------------------------------------------------

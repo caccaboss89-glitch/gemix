@@ -128,10 +128,7 @@ async function onPersonalMessage(msg) {
     ({ userName, phoneJid } = await resolveWaSender(msg));
   }
 
-  const userIdentity = identifyUser({
-    platform: PLATFORM_WA_PERSONAL,
-    userId: phoneJid
-  });
+  const userIdentity = identifyUser({ userId: phoneJid });
 
   log.info('\nIncoming message');
   log.info(`   User: ${userName}${msg.fromMe ? ' (YOU)' : ''}`);
@@ -183,7 +180,6 @@ async function _handlePersonalBatch(entries) {
   await runTurnPipeline({
     log,
     lockKey: `wa_personal:${chat.id._serialized}`,
-    platform: PLATFORM_WA_PERSONAL,
     lockLease,
     stopLockRenew,
     entries,

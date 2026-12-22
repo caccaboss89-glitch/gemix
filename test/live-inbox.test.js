@@ -94,35 +94,11 @@ test('a text-less message with no file is dropped rather than shown blank', () =
   assert.deepEqual(renderLiveMessages(drainLiveMessages(key)), []);
 });
 
-test('a restricted inbox holds only the speaker the turn is answering', () => {
-  const key = 'discord:thread';
-  openLiveInbox(key, { onlySenderId: 'u-1' });
-  assert.equal(recordLiveMessage(key, { userName: 'Asker', senderId: 'u-1', text: 'also check the date', timestampMs: AT }), 1);
-  assert.equal(recordLiveMessage(key, { userName: 'Someone else', senderId: 'u-2', text: 'lol', timestampMs: AT }), 0);
-  assert.equal(recordLiveMessage(key, { userName: 'Third', text: 'no id at all', timestampMs: AT }), 0);
-
-  const lines = renderLiveMessages(drainLiveMessages(key));
-  assert.equal(lines.length, 1);
-  assert.match(lines[0], /Asker: also check the date/);
-});
-
-test('the restriction outlives the drain, because the turn does', () => {
-  const key = 'discord:thread-rounds';
-  openLiveInbox(key, { onlySenderId: 'u-1' });
-  recordLiveMessage(key, { userName: 'Asker', senderId: 'u-1', text: 'round one', timestampMs: AT });
-  assert.equal(drainLiveMessages(key).messages.length, 1);
-
-  // Same turn, next round: the rest of the thread is still not addressing GemiX.
-  recordLiveMessage(key, { userName: 'Someone else', senderId: 'u-2', text: 'lol', timestampMs: AT });
-  assert.deepEqual(drainLiveMessages(key).messages, []);
-  clearLiveMessages(key);
-});
-
-test('an unrestricted inbox holds everyone, which is what WhatsApp wants', () => {
+test('an inbox holds everyone who addresses GemiX in the chat', () => {
   const key = 'wa:group@g.us';
   openLiveInbox(key);
-  recordLiveMessage(key, { userName: 'A', senderId: 'u-1', text: 'one', timestampMs: AT });
-  recordLiveMessage(key, { userName: 'B', senderId: 'u-2', text: 'two', timestampMs: AT });
+  recordLiveMessage(key, { userName: 'A', text: 'one', timestampMs: AT });
+  recordLiveMessage(key, { userName: 'B', text: 'two', timestampMs: AT });
 
   assert.equal(drainLiveMessages(key).messages.length, 2);
 });

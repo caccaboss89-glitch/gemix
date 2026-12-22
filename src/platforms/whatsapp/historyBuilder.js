@@ -100,11 +100,9 @@ async function _ingestHistoryMedia({
 async function _prependHistoryQuote({
   groupMessages,
   text,
-  chat,
   userId,
   recentMessageIds,
   isGroup,
-  platform,
   workspaceId,
   lidCtx,
   signal
@@ -114,11 +112,9 @@ async function _prependHistoryQuote({
   try {
     const quoted = await processWhatsAppQuotedReply(
       quoteMsg,
-      chat.id._serialized,
       userId,
       recentMessageIds,
       isGroup,
-      platform,
       { includeQuotedMedia: false, workspaceId, lidCtx }
     );
     return quoted.prefix ? `${quoted.prefix}${text || ''}`.trimEnd() : text;
@@ -188,11 +184,9 @@ async function buildWhatsAppHistory(chat, platform, userId, excludeKeys = null, 
     text = await _prependHistoryQuote({
       groupMessages,
       text,
-      chat,
       userId,
       recentMessageIds,
       isGroup,
-      platform,
       workspaceId,
       lidCtx,
       signal

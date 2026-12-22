@@ -1,8 +1,8 @@
-// Shared batch→history→handleMessage→deliver sequence for all platforms.
+// Shared batch→history→handleMessage→deliver sequence for both WhatsApp accounts.
 
 import responseLock from './responseLock.js';
 import { clearLiveMessages, openLiveInbox } from './liveInbox.js';
-import { getBatchSpeakerKey, pickLatestBatchEntry, filterBatchToTriggerSpeaker } from './batchContext.js';
+import { pickLatestBatchEntry, filterBatchToTriggerSpeaker } from './batchContext.js';
 import constants from '../config/constants.js';
 import { handleMessage } from '../handler.js';
 import { deliveryFailureError, normalizeDeliveryReceipt } from './deliveryReceipt.js';
@@ -29,7 +29,6 @@ function _ensurePipelineLock(lockKey, lockLease, stopLockRenew) {
  * @param {object} opts
  * @param {object} opts.log - logger
  * @param {string} opts.lockKey
- * @param {string} opts.platform - resolves each entry's speaker key
  * @param {{key:string,lockId:string}|null} opts.lockLease
  * @param {Function|null} opts.stopLockRenew
  * @param {Array} opts.entries - batch entries (narrowed to the trigger speaker)
@@ -43,10 +42,6 @@ function _ensurePipelineLock(lockKey, lockLease, stopLockRenew) {
  *   { response, onDelivered?: Function } | null. A returned response becomes the whole
  *   turn: no history load, no media ingress, no AI call. onDelivered runs only once the
  *   response actually went out. Used by the WhatsApp privacy gate.
- * @param {boolean} [opts.restrictLiveMessagesToSpeaker] - hold only the turn
- *   speaker's mid-turn messages. For a platform where any message in the room
- *   starts a turn (Discord threads), so that people talking to each other do
- *   not arrive as if they were addressing GemiX.
  * @param {Function} [opts.transformResponse] - (response, ctx) => response
  * @param {Function} opts.deliver - async (ctx, response) => a delivery receipt
  * @param {Function} [opts.onDeliverError] - async (ctx, err) => void
@@ -55,7 +50,6 @@ async function runTurnPipeline(opts) {
   const {
     log,
     lockKey,
-    platform,
     lockLease,
     stopLockRenew,
     entries: firedEntries,
@@ -64,7 +58,6 @@ async function runTurnPipeline(opts) {
     buildHandlerCtx,
     prepareSession,
     interceptTurn,
-    restrictLiveMessagesToSpeaker,
     transformResponse,
     deliver,
     onDeliverError
@@ -96,7 +89,7 @@ async function runTurnPipeline(opts) {
     }
   };
 
-  const { entries, dropped } = filterBatchToTriggerSpeaker(firedEntries, platform);
+  const { entries, dropped } = filterBatchToTriggerSpeaker(firedEntries);
   if (dropped > 0) {
     log.info(`   Batch for ${discardLogLabel}: ignoring ${dropped} message(s) from other participants (not queued)`);
   }
@@ -122,9 +115,7 @@ async function runTurnPipeline(opts) {
     // The turn starts here: anything the inbox still holds predates it and is
     // already in the history about to be loaded. From now on what lands there
     // is genuinely new, and the agent loop shows it between rounds.
-    openLiveInbox(lockKey, {
-      onlySenderId: restrictLiveMessagesToSpeaker ? getBatchSpeakerKey(first, platform) : null
-    });
+    openLiveInbox(lockKey);
 
     // Runs before anything reads the chat or fetches media, so a turn it answers
     // costs no history rebuild and no attachment download.

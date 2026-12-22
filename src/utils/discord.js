@@ -39,5 +39,4 @@ function sanitizeDiscordThreadTitle(title, maxLen = 100) {
   return cleaned.trim().substring(0, maxLen);
 }
 
-export { removeDiscordEmoji, sanitizeDiscordThreadTitle
-};
+export { sanitizeDiscordThreadTitle };

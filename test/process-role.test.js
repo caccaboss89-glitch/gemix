@@ -32,8 +32,6 @@ const BOT_ENV = {
   OPENROUTER_API_KEY: 'test',
   MUSIC_MODEL: 'music',
   OPENROUTER_HTTP_REFERER: 'https://gemix.invalid',
-  DISCORD_BOT_TOKEN: 'test',
-  GUILD_ID: 'test',
   BOT_EMAIL: 'test@example.invalid',
   BOT_PASS: 'test',
   MUSIC_WRAP_PASSWORD: 'test',
