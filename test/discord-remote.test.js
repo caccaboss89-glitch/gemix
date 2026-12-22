@@ -1,20 +1,26 @@
 // test/discord-remote.test.js
 //
 // The emergency remote: who may command it, what each command does with the
-// Minecraft controller and what it answers, and which modules the program loads.
-// The controller and the Discord responses are fakes; nothing touches the network.
+// Minecraft controller and what it answers, how it stays connected to Discord,
+// and which modules the program loads. The controller, the Discord responses and
+// the gateway are fakes; nothing touches the network.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { isBuiltin } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format } from 'node:util';
+import { REST } from '@discordjs/rest';
 import { Linter } from 'eslint';
 import envConfig from '../src/config/env.js';
 import { AgentReplyError } from '../src/minecraft/agentClient.js';
 import { MinecraftError, createMinecraftController } from '../src/minecraft/controller.js';
+import { createDiscordRemote } from '../src/remote/discordRemote.js';
 import { COMMANDS, commandDefinitions, createInteractionHandler } from '../src/remote/remoteCommands.js';
 
 const OWNER = '100000000000000001';
@@ -521,8 +527,8 @@ test('a refusal with another code is answered with its message', async (t) => {
     }
   }
   // Without a body the agent's error says the status, and takes the code `internal`.
-  const [text] = await answer('stato', { status: () => { throw new AgentReplyError(500); } });
-  assert.match(text, /^Non riuscito: The PC agent answered 500\.\.?$/);
+  const silent = () => { throw new AgentReplyError(500); };
+  assert.deepEqual(await answer('stato', { status: silent }), ['Non riuscito: The PC agent answered 500.']);
 });
 
 test('any other failure is answered as unexpected, and the handler never rejects', async (t) => {
@@ -811,4 +817,333 @@ test('the controller says the emergency remote has one of its own', () => {
   const header = source.split(/\r?\n\r?\n/)[0].replace(/\r?\n?^\/\/ ?/gm, ' ');
   assert.ok(header.includes('the emergency remote (src/remote)'), header);
   assert.doesNotMatch(header, /discord/i);
+});
+
+test('a slow edit for a phase does not land on top of the outcome', async () => {
+  const slow = deferred();
+  const shown = [];
+  const rig = remote({
+    methods: {
+      start: ({ onPhase }) => {
+        onPhase('waking', false);
+        return { pc: pcState('running', { address: null }), joined: false };
+      }
+    },
+    respond: {
+      edit: async (interaction, content) => {
+        if (content === PROGRESS.waking.started) await slow.promise;
+        shown.push(content);
+      }
+    }
+  });
+  const handled = rig.handle(command('server-accendi'));
+  await settle();
+  slow.resolve();
+  await handled;
+  assert.deepEqual(shown, [PROGRESS.waking.started, 'Fatto: il server Minecraft è acceso.']);
+});
+
+const SECRET_TOKEN = 'secret-bot-token';
+const APPLICATION = '300000000000000003';
+const SIGN_IN = 'GET /applications/@me';
+const REGISTER = `PUT /applications/${APPLICATION}/commands`;
+const ASK_GATEWAY = 'GET /gateway/bot';
+
+/**
+ * The remote on Discord's own HTTP client and on a fake gateway. `discord` may
+ * answer a request with `{ status, body }` or throw as a broken network does;
+ * left undefined, the answer is the one of a Discord that works.
+ */
+function connection({ discord = () => undefined, methods = {} } = {}) {
+  const requests = [];
+  const waits = [];
+  const ended = [];
+  const usual = {
+    [SIGN_IN]: { id: APPLICATION },
+    [ASK_GATEWAY]: { session_start_limit: { remaining: 1 } }
+  };
+  const rest = new REST({
+    makeRequest: async (url, { method, headers, body }) => {
+      const call = `${method} ${new URL(url).pathname.replace('/api/v10', '')}`;
+      requests.push({ call, authorization: headers.Authorization, body: body && JSON.parse(body) });
+      const { status = 200, body: answered = usual[call] ?? {} } = discord(call) ?? {};
+      return new Response(JSON.stringify(answered), { status, headers: { 'content-type': 'application/json' } });
+    }
+  }).setToken(SECRET_TOKEN);
+  const gateway = Object.assign(new EventEmitter(), {
+    connects: 0,
+    fetchGatewayInformation: () => rest.get('/gateway/bot'),
+    connect: async () => { gateway.connects += 1; }
+  });
+  const minecraft = Object.fromEntries(CASES.map(({ method, result }) => [
+    method,
+    async (options) => (methods[method] ? methods[method](options) : structuredClone(result))
+  ]));
+  const { run, stop } = createDiscordRemote({
+    ownerId: OWNER,
+    minecraft,
+    rest,
+    gateway,
+    // A remote that never stops trying is left waiting, so that its test ends.
+    sleep: ms => (waits.push(ms) < 30 ? settle() : new Promise(() => {}))
+  });
+  return {
+    rest,
+    gateway,
+    requests,
+    waits,
+    ended,
+    stop,
+    calls: () => requests.map(({ call }) => call),
+    /** Runs the remote until it has connected the gateway or ended. */
+    async start() {
+      run().then(() => ended.push('resolved'), err => ended.push(err.message));
+      for (let i = 0; i < 1_000 && !gateway.connects && !ended.length; i += 1) await settle();
+      await settle();
+    },
+    /** Delivers an interaction and returns the requests it leads to. */
+    async deliver(interaction, event = 'INTERACTION_CREATE') {
+      const before = requests.length;
+      gateway.emit('dispatch', { data: { t: event, d: interaction }, shardId: 0 });
+      let count;
+      do {
+        count = requests.length;
+        for (let i = 0; i < 20; i += 1) await settle();
+      } while (requests.length > count);
+      return requests.slice(before);
+    }
+  };
+}
+
+/** A command as the gateway delivers it, with the token that lets it be answered. */
+function delivered(name, options) {
+  return { ...command(name, options), application_id: APPLICATION, token: `secret-interaction-token-${interactions}` };
+}
+
+test('the remote signs in, registers its commands in one call and then connects', { timeout: 10_000 }, async (t) => {
+  const logs = captureLogs(t);
+  const link = connection();
+  await link.start();
+  assert.deepEqual(link.calls(), [SIGN_IN, REGISTER, ASK_GATEWAY]);
+  assert.deepEqual(link.requests[1].body, commandDefinitions());
+  assert.ok(link.requests.every(({ authorization }) => authorization === `Bot ${SECRET_TOKEN}`));
+  assert.equal(link.gateway.connects, 1);
+  assert.ok(!logs.some(line => line.includes('Gateway connected')), logs.join('\n'));
+  link.gateway.emit('ready', { data: {}, shardId: 0 });
+  assert.ok(logs.some(line => line.includes('Gateway connected')), logs.join('\n'));
+  assert.deepEqual(link.ended, []);
+});
+
+test('start-up calls that fail are repeated ever more slowly, without ending the remote', { timeout: 10_000 }, async (t) => {
+  captureLogs(t);
+  const failures = { [SIGN_IN]: 8, [REGISTER]: 1, [ASK_GATEWAY]: 2 };
+  const link = connection({
+    discord: (call) => {
+      if (!failures[call]) return undefined;
+      failures[call] -= 1;
+      if (call === REGISTER) return { status: 403, body: { message: 'Missing Access', code: 50001 } };
+      // With no session left the gateway cannot be connected yet.
+      if (call === ASK_GATEWAY && failures[call]) return { body: { session_start_limit: { remaining: 0 } } };
+      throw new Error('getaddrinfo ENOTFOUND discord.com');
+    }
+  });
+  await link.start();
+  assert.deepEqual(link.waits, [1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000, 1_000, 1_000, 2_000]);
+  assert.equal(link.gateway.connects, 1);
+  assert.deepEqual(link.ended, []);
+});
+
+test('a refused token ends the remote, at start-up or on the gateway', { timeout: 10_000 }, async (t) => {
+  const logs = captureLogs(t);
+  const refusal = /^Discord refused the bot token: check DISCORD_BOT_TOKEN/;
+  for (const refused of [SIGN_IN, REGISTER, ASK_GATEWAY]) {
+    const link = connection({
+      discord: call => (call === refused ? { status: 401, body: { message: '401: Unauthorized', code: 0 } } : undefined)
+    });
+    await link.start();
+    assert.equal(link.calls().at(-1), refused);
+    assert.equal(link.gateway.connects, 0, refused);
+    assert.equal(link.ended.length, 1, refused);
+    assert.match(link.ended[0], refusal);
+  }
+  const link = connection();
+  await link.start();
+  link.gateway.emit('closed', { code: 4004, shardId: 0 });
+  await settle();
+  assert.equal(link.ended.length, 1);
+  assert.match(link.ended[0], refusal);
+  assert.ok(!logs.join('\n').includes(SECRET_TOKEN), logs.join('\n'));
+});
+
+test('no other trouble of the gateway ends the remote or connects it twice, and each is logged once', { timeout: 10_000 }, async (t) => {
+  const logs = captureLogs(t);
+  const link = connection();
+  const connect = link.gateway.connect;
+  link.gateway.connect = async () => {
+    await connect();
+    throw new Error('getaddrinfo ENOTFOUND gateway.discord.gg');
+  };
+  await link.start();
+  const closedLines = () => logs.filter(line => line.includes('closed with code 1006')).length;
+  for (let i = 0; i < 5; i += 1) {
+    link.gateway.emit('error', { error: new Error('Unexpected server response: 503'), shardId: 0 });
+    link.gateway.emit('closed', { code: 1006, shardId: 0 });
+  }
+  assert.equal(closedLines(), 1);
+  assert.equal(logs.filter(line => line.includes('Unexpected server response: 503')).length, 1);
+  link.gateway.emit('resumed', { shardId: 0 });
+  link.gateway.emit('closed', { code: 1006, shardId: 0 });
+  assert.equal(closedLines(), 2);
+  for (const code of [1000, 4000, 4009, 4014, 4200]) link.gateway.emit('closed', { code, shardId: 0 });
+  await settle();
+  assert.equal(link.gateway.connects, 1);
+  assert.deepEqual(link.ended, []);
+});
+
+test('a command is acknowledged and answered with its own token, and notifies nobody', { timeout: 10_000 }, async (t) => {
+  captureLogs(t);
+  const link = connection({
+    methods: { status: () => ({ pc: pcState('running', { players: '@everyone', address: null }), booting: false }) }
+  });
+  await link.start();
+  for (const [context, flags] of [[1, 0], [2, 64]]) {
+    const interaction = delivered('stato', { context });
+    assert.deepEqual(await link.deliver(interaction), [
+      {
+        call: `POST /interactions/${interaction.id}/${interaction.token}/callback`,
+        authorization: undefined,
+        body: { type: 5, data: { flags } }
+      },
+      {
+        call: `PATCH /webhooks/${APPLICATION}/${interaction.token}/messages/@original`,
+        authorization: undefined,
+        body: { content: 'Il PC è acceso. Il server Minecraft è acceso.\n@everyone', allowed_mentions: { parse: [] } }
+      }
+    ]);
+  }
+  const refused = delivered('stato', { userId: STRANGER });
+  assert.deepEqual(await link.deliver(refused), [{
+    call: `POST /interactions/${refused.id}/${refused.token}/callback`,
+    authorization: undefined,
+    body: { type: 4, data: { content: REFUSAL, allowed_mentions: { parse: [] }, flags: 64 } }
+  }]);
+});
+
+test('an answer longer than Discord takes is cut', { timeout: 10_000 }, async (t) => {
+  captureLogs(t);
+  const link = connection({ methods: { status: () => { throw new Error('x'.repeat(3_000)); } } });
+  await link.start();
+  const [, edit] = await link.deliver(delivered('stato'));
+  assert.equal(edit.body.content.length, 2_000);
+  assert.ok(edit.body.content.startsWith('Errore inatteso: xxx'));
+});
+
+test('an interaction delivered twice is served once, and other events are not served', { timeout: 10_000 }, async (t) => {
+  captureLogs(t);
+  let shutdowns = 0;
+  const link = connection({
+    methods: {
+      shutdown: () => {
+        shutdowns += 1;
+        return { outcome: 'already_off' };
+      }
+    }
+  });
+  await link.start();
+  const interaction = delivered('pc-spegni');
+  assert.deepEqual(await link.deliver(interaction, 'MESSAGE_CREATE'), []);
+  assert.equal((await link.deliver(interaction)).length, 2);
+  assert.deepEqual(await link.deliver(structuredClone(interaction)), []);
+  assert.equal(shutdowns, 1);
+  await link.deliver(delivered('pc-spegni'));
+  assert.equal(shutdowns, 2);
+});
+
+test('an interaction Discord no longer takes costs neither the bot\'s token nor a secret in the log', { timeout: 10_000 }, async (t) => {
+  const logs = captureLogs(t);
+  let shutdowns = 0;
+  let late = false;
+  const link = connection({
+    discord: (call) => {
+      if (call.startsWith('PATCH')) return { status: 401, body: { message: 'Invalid Webhook Token', code: 50027 } };
+      return late ? { status: 404, body: { message: 'Unknown interaction', code: 10062 } } : undefined;
+    },
+    methods: {
+      shutdown: () => {
+        shutdowns += 1;
+        return { outcome: 'already_off' };
+      }
+    }
+  });
+  await link.start();
+  await link.deliver(delivered('pc-spegni'));
+  assert.ok(logs.some(line => line.includes('Invalid Webhook Token')), logs.join('\n'));
+  late = true;
+  await link.deliver(delivered('pc-spegni'));
+  await link.deliver(delivered('stato', { userId: STRANGER }));
+  assert.equal(logs.filter(line => line.includes('Unknown interaction')).length, 2, logs.join('\n'));
+  assert.equal(shutdowns, 1);
+  late = false;
+  await link.rest.get('/users/@me');
+  assert.equal(link.requests.at(-1).authorization, `Bot ${SECRET_TOKEN}`);
+  assert.deepEqual(link.ended, []);
+  assert.doesNotMatch(logs.join('\n'), new RegExp(`secret|${OWNER}|${STRANGER}`));
+});
+
+test('stopping closes the gateway without waiting for ever', { timeout: 10_000 }, async () => {
+  const link = connection();
+  let closed = 0;
+  link.gateway.destroy = () => {
+    closed += 1;
+    return new Promise(() => {});
+  };
+  await link.stop();
+  assert.equal(closed, 1);
+});
+
+/** What is preloaded into a run of the entry point: no connection leaves the process, and `then` runs once it has tried one. */
+function offline(then) {
+  return `
+    import net from 'node:net';
+    let tried = false;
+    net.Socket.prototype.connect = function connect() {
+      process.nextTick(() => this.destroy(new Error('connect refused')));
+      if (!tried) setTimeout(() => { ${then} }, 200);
+      tried = true;
+      return this;
+    };
+  `;
+}
+
+test('the entry point goes on without a network, stops when told and dies of a bug, telling no secret', { timeout: 60_000 }, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gemix-discord-remote-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const preload = path.join(dir, 'offline.mjs');
+  const bug = 'Object.assign(new Error("boom"), { url: "https://example.invalid/secret" })';
+  for (const [then, status, line] of [
+    ['process.emit("SIGTERM");', 0, 'Stopping (SIGTERM)'],
+    ['process.emit("SIGINT");', 0, 'Stopping (SIGINT)'],
+    [`Promise.reject(${bug});`, 1, 'unhandledRejection: Error: boom'],
+    [`throw ${bug};`, 1, 'uncaughtException: Error: boom']
+  ]) {
+    fs.writeFileSync(preload, offline(then));
+    const entry = path.join(ROOT, 'scripts', 'discord-remote.js');
+    const child = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, entry], {
+      cwd: dir,
+      env: {
+        DISCORD_BOT_TOKEN: SECRET_TOKEN,
+        DISCORD_OWNER_ID: OWNER,
+        MINECRAFT_PC_HOST: '192.0.2.10',
+        MINECRAFT_PC_MAC: '00:00:5e:00:53:01',
+        MINECRAFT_AGENT_TOKEN: 'secret-agent-token'
+      },
+      encoding: 'utf8',
+      timeout: 30_000
+    });
+    const output = `${child.stdout}${child.stderr}`;
+    assert.equal(child.status, status, output);
+    assert.ok(output.includes('Signing in failed: connect refused; trying again in 1s'), output);
+    assert.ok(output.includes(line), output);
+    assert.doesNotMatch(output, new RegExp(`secret|${OWNER}`));
+  }
 });

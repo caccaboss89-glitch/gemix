@@ -5,7 +5,7 @@
 // bot's declares its role before importing anything that reaches env.js, so
 // this module, the one it imports statically, imports nothing itself.
 
-const ROLES = ['bot', 'pcAgent'];
+const ROLES = ['bot', 'pcAgent', 'remote'];
 
 let declaredRole = null;
 let roleRead = false;

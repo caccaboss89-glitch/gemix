@@ -1,7 +1,10 @@
 // src/minecraft/controller.js
 //
-// The one place that powers the admin's PC on and off and runs the Minecraft
-// server on it, shared by every chat.
+// Powers the admin's PC on and off and runs the Minecraft server on it. Each
+// program has a controller of its own, the bot one for every chat and the
+// emergency remote (src/remote) one for its commands: what one does while the
+// other is at work is kept in order by the agent on the PC, which sees the
+// requests of both.
 //
 // A start asked while another is under way joins it: the server is started
 // once, and every waiting chat hears the same progress. Starts and power-ons
