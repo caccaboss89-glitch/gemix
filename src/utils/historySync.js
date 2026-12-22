@@ -342,8 +342,8 @@ async function bindGemixVoiceTranscription(userId, syncedPath, chatId, msgTimest
  *
  * Files are stored as flat files under data/users/<id>/history/.
  *
- * @param {string} userId - The unique identifier for the user (e.g. from waJid or discord id)
- * @param {string} uniqueId - A unique ID for the attachment (e.g., Discord attachment ID or WA message ID)
+ * @param {string} userId - The unique identifier for the user (e.g. from waJid)
+ * @param {string} uniqueId - A unique ID for the attachment (e.g. the WA message ID)
  * @param {function} fetchBufferFn - Async function returning the file Buffer (called only if needed)
  * @param {string} originalName - Original file name
  * @param {{signal?: AbortSignal}} [options]

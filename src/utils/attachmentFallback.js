@@ -37,8 +37,8 @@ function formatExpiryItalian(minutes) {
 /**
  * Prevent WhatsApp from wrapping https URLs at hyphen boundaries (e.g.
  * gemix-allegati) by inserting word joiners. WhatsApp only: the joiners are
- * invisible but real characters, and they break autolinking in an email client
- * or in Discord, so every other platform gets the URL untouched.
+ * invisible but real characters, and they break autolinking in an email client,
+ * so an email gets the URL untouched.
  */
 function formatUrlForWhatsApp(url) {
   if (typeof url !== 'string' || !url) return url;
@@ -50,7 +50,7 @@ function formatUrlForWhatsApp(url) {
  *
  * @param {Array<object>} linkFallbackAttachments - Policy-routed or send-failed attachments
  * @param {object} [opts]
- * @param {'whatsapp'|'discord'|'email'} [opts.platform] - Destination; only
+ * @param {'whatsapp'|'email'} [opts.platform] - Destination; only
  *   'whatsapp' gets the anti-wrap URL treatment.
  * @returns {{ message: string, fallbackLinks: Array<{name: string, url: string, size: number, expiresInMinutes: number}>, fallbackAttachments: object[], failedAttachments: Array<{attachment: object, error: string}>, totalSize: number }}
  */

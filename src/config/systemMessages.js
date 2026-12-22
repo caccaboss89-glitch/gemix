@@ -6,9 +6,9 @@
 // listed in SYSTEM_MESSAGE_PREFIXES. isSystemMessage() recognises a
 // program-generated message by matching those prefixes against the start of the
 // body, so adding a message here is the only step needed — there is no second,
-// hand-synced pattern to keep in step. History builders (whatsapp/shared.js,
-// discord/client.js) render every match as a <system-notification> user turn
-// instead of one of GemiX's own replies.
+// hand-synced pattern to keep in step. The history builder
+// (platforms/whatsapp/historyBuilder.js) renders every match as a
+// <system-notification> user turn instead of one of GemiX's own replies.
 
 // -- Release notification --------------------------------------------------
 
@@ -301,13 +301,9 @@ export {
   IMAGE_GENERATION_PROGRESS_PREFIX,
   VIDEO_GENERATION_PROGRESS_PREFIX,
   SANDBOX_BUSY_MESSAGE,
-  SANDBOX_BUSY_PREFIX,
-  CREDIT_EXHAUSTED_PREFIX,
   CREDIT_EXHAUSTED_MESSAGE,
   creditExhaustedMessage,
-  PROVIDER_LIMIT_PREFIX,
   PROVIDER_LIMIT_MESSAGE,
-  PROVIDER_AUTH_PREFIX,
   PROVIDER_AUTH_MESSAGE,
   TEMP_ATTACHMENT_PREFIX,
   ATTACHMENT_FALLBACK_FAILED_MESSAGE,

@@ -3,12 +3,12 @@
 // Read-only rendering of emoji reactions attached to a chat message, so GemiX
 // can SEE reactions on both user and its own (bot) messages — in the current
 // turn and rebuilt history. GemiX never adds reactions; reacting to a GemiX
-// message never triggers a turn (no reaction event is listened to on either
-// platform — these helpers only read reactions off messages already fetched).
+// message never triggers a turn (no reaction event is listened to — these
+// helpers only read reactions off messages already fetched).
 //
 // Output is a single inline tag appended to the message text, e.g.
 //   [Reactions: ❤️ x2, 👍]
-// Empty string when the message has no reactions (nothing changes, as before).
+// Empty string when the message has no reactions.
 
 import { createLogger  } from './logger.js';
 
@@ -83,35 +83,4 @@ async function whatsAppReactionTagForMessages(msgs) {
   return _formatCounts(counts);
 }
 
-/**
- * Reaction tag for a Discord message. `msg.reactions.cache` is populated from
- * the fetched message payload (no gateway reaction intent required). Custom
- * server emoji render as :name:; unicode emoji render as the character.
- *
- * @param {object} msg - discord.js Message
- * @returns {string}
- */
-function discordReactionTag(msg) {
-  try {
-    const cache = msg && msg.reactions && msg.reactions.cache;
-    if (!cache || cache.size === 0) return '';
-    const counts = new Map();
-    for (const reaction of cache.values()) {
-      const emoji = reaction && reaction.emoji;
-      if (!emoji) continue;
-      const label = emoji.id ? `:${emoji.name}:` : (emoji.name || '');
-      if (!label) continue;
-      const n = Number(reaction.count) || 1;
-      counts.set(label, (counts.get(label) || 0) + n);
-    }
-    return _formatCounts(counts);
-  } catch (err) {
-    log.debug(`Discord reaction read failed: ${err.message}`);
-    return '';
-  }
-}
-
-export {
-  whatsAppReactionTagForMessages,
-  discordReactionTag
-};
+export { whatsAppReactionTagForMessages };

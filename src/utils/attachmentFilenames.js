@@ -1,4 +1,4 @@
-// Shared MIME → extension map for WA/Discord ingress and history sync.
+// Shared MIME → extension map for WA ingress and history sync.
 
 import path from 'path';
 import { dottedExtensionForMime  } from '../config/mimeExtensions.js';

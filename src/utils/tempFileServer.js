@@ -1,8 +1,8 @@
 // src/utils/tempFileServer.js
 // HTTP server that hosts temporary files with expiration.
 //
-// Serves the temporary download links sent to USERS when WhatsApp/Discord
-// reject or cannot carry an attachment directly (delivery fallback, see
+// Serves the temporary download links sent to USERS when WhatsApp or an email
+// rejects or cannot carry an attachment directly (delivery fallback, see
 // utils/attachmentFallback.js). This server never feeds the model: what the
 // model sees is inline base64 or a path it opens with read_file.
 //

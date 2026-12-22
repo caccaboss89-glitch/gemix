@@ -13,7 +13,7 @@ test('bug reports are written atomically as immutable JSON records', (t) => {
 
   const stored = recordBugReport({
     description: 'search_web returned an impossible shape',
-    context: { requestId: 'req-1', platform: 'discord', userId: 'user-1', isActiveMember: true }
+    context: { requestId: 'req-1', platform: 'whatsapp_dedicated', userId: 'user-1', isActiveMember: true }
   }, {
     directory: root,
     now: () => Date.parse('2026-08-27T10:00:00.000Z'),

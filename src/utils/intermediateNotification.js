@@ -7,15 +7,13 @@
 //   - generate_image → kind 'image_gen'
 //   - generate_video → kind 'video_gen'
 //
-// Platform routing:
-//   Discord          → ctx.discordChannel.send
+// Routing:
 //   WA personal      → ctx.presence.chat.sendMessage (personal client only)
 //   WA dedicated DM/group → ctx.presence.chat.sendMessage, else dedicated JID fallback
 
 import constants from '../config/constants.js';
 import { markNotifiedInCall, unmarkNotifiedInCall  } from './notificationDedup.js';
 import { sendWhatsAppDirect  } from '../tools/whatsappSender.js';
-import { removeDiscordEmoji  } from './discord.js';
 import { normalizeMarkdown, stripOutgoingDeliveryArtifacts  } from './text.js';
 import { createLogger  } from './logger.js';
 
@@ -28,11 +26,8 @@ function formatWhatsAppIntermediateText(message) {
 /**
  * Resolve where an intermediate notification must be delivered.
  *
- * @param {object} ctx - Handler context from platform buildHandlerCtx
+ * @param {object} ctx - Handler context from the adapter's buildHandlerCtx
  * @returns {{
- *   channel: 'discord',
- *   discordChannel: object,
- * } | {
  *   channel: 'wa_chat',
  *   chat: object,
  *   platform: string,
@@ -44,13 +39,6 @@ function formatWhatsAppIntermediateText(message) {
 function resolveIntermediateNotificationTarget(ctx) {
   if (!ctx?.platform) return null;
 
-  if (ctx.platform === constants.PLATFORM_DISCORD) {
-    if (ctx.discordChannel && typeof ctx.discordChannel.send === 'function') {
-      return { channel: 'discord', discordChannel: ctx.discordChannel };
-    }
-    return null;
-  }
-
   const chat = ctx.presence?.chat;
   if (chat && typeof chat.sendMessage === 'function') {
     return { channel: 'wa_chat', chat, platform: ctx.platform };
@@ -61,12 +49,8 @@ function resolveIntermediateNotificationTarget(ctx) {
     return null;
   }
 
-  if (constants.isWhatsAppPlatform(ctx.platform)) {
-    const jid = ctx.chatId || ctx.groupId || ctx.waJid;
-    if (jid) return { channel: 'wa_dedicated_jid', jid };
-  }
-
-  return null;
+  const jid = ctx.chatId || ctx.groupId || ctx.waJid;
+  return jid ? { channel: 'wa_dedicated_jid', jid } : null;
 }
 
 /**
@@ -87,22 +71,13 @@ async function sendIntermediateNotification(ctx, kind, message) {
   if (!target) {
     log.warn(
       `   ${kind} notification not sent: no delivery target (platform=${ctx?.platform}, `
-      + `chatId=${ctx?.chatId || 'n/a'}, hasDiscord=${Boolean(ctx?.discordChannel)}, `
-      + `hasPresenceChat=${Boolean(ctx?.presence?.chat)})`
+      + `chatId=${ctx?.chatId || 'n/a'}, hasPresenceChat=${Boolean(ctx?.presence?.chat)})`
     );
     unmarkNotifiedInCall(ctx, kind);
     return false;
   }
 
   try {
-    if (target.channel === 'discord') {
-      await target.discordChannel.send({
-        content: stripOutgoingDeliveryArtifacts(removeDiscordEmoji(message))
-      });
-      log.info(`   ${kind} notification - Discord: ${message}`);
-      return true;
-    }
-
     const text = formatWhatsAppIntermediateText(message);
     if (target.channel === 'wa_chat') {
       await target.chat.sendMessage(text);

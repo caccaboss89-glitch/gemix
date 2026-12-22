@@ -19,8 +19,8 @@
 //
 // The transformation runs once per turn on a copy of the messages, after
 // ingress, so it covers every path that produces a user attachment: WhatsApp
-// dedicated and personal, batches and albums, Discord, the immediate quote and
-// the reply chain. It is idempotent — a rewritten message has no tag left to
+// dedicated and personal, batches and albums, the immediate quote and the reply
+// chain. It is idempotent — a rewritten message has no tag left to
 // match. Filename and text are XML-escaped, so a transcript can never close its
 // own tag or turn into structure the model reads as instructions.
 

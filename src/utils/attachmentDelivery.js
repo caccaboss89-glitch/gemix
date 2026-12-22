@@ -1,21 +1,17 @@
-// Platform delivery policy and attachment partitioning for outbound files.
-// Normal delivery: link only when the file is too heavy for the platform.
+// Delivery policy and attachment partitioning for outbound files.
+// Normal delivery: link only when the file is too heavy for its destination.
 
 import {
   attachmentSize,
   shouldWhatsAppUseTempLink,
-  toDiscordAttachmentArgs,
   toEmailAttachment,
-  toWhatsAppMediaArgs,
-  WA_DIRECT_MAX_BYTES
+  toWhatsAppMediaArgs
 } from './attachments.js';
-import { DISCORD_ATTACHMENT_MAX_BYTES } from './discordAttachmentFetch.js';
 import pkg from 'whatsapp-web.js';
 const { MessageMedia } = pkg;
 
 const PLATFORM = {
   WHATSAPP: 'whatsapp',
-  DISCORD: 'discord',
   EMAIL: 'email'
 };
 
@@ -44,27 +40,16 @@ function estimateEmailMimeAttachmentBytes(att) {
   return base64Bytes + lineBreakBytes + EMAIL_MIME_PART_OVERHEAD_BYTES + (filenameBytes * 4);
 }
 
-function isOversizedForPlatform(att, platform) {
-  const size = attachmentSize(att);
-  if (platform === PLATFORM.WHATSAPP) return size > WA_DIRECT_MAX_BYTES;
-  if (platform === PLATFORM.DISCORD) return size > DISCORD_ATTACHMENT_MAX_BYTES;
-  if (platform === PLATFORM.EMAIL) return size > EMAIL_DIRECT_MAX_BYTES;
-  return false;
-}
-
 /**
- * Whether this attachment should skip direct platform delivery and use link fallback.
+ * Whether this attachment should skip direct delivery and use link fallback.
  * @param {object} att
- * @param {'whatsapp'|'discord'|'email'} platform
+ * @param {'whatsapp'|'email'} platform
  */
 function shouldDeliverAsLink(att, platform) {
   if (platform === PLATFORM.WHATSAPP) return shouldWhatsAppUseTempLink(att);
-  if (platform === PLATFORM.DISCORD) {
-    return isOversizedForPlatform(att, platform) || !toDiscordAttachmentArgs(att);
-  }
   if (platform === PLATFORM.EMAIL) {
     const emailAtt = toEmailAttachment(att);
-    return isOversizedForPlatform(att, platform)
+    return attachmentSize(att) > EMAIL_DIRECT_MAX_BYTES
       || !emailAtt
       || !emailAtt.filename
       || !(emailAtt.content || emailAtt.path);

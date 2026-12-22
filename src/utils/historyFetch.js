@@ -1,4 +1,4 @@
-// Shared timeout when loading chat history at batch fire (WA + Discord).
+// Shared timeout when loading chat history at batch fire.
 
 const HISTORY_FETCH_TIMEOUT_MS = 15_000;
 
@@ -19,7 +19,7 @@ function normalizeHistoryLoad(payload) {
  * Run a history builder with a wall-clock cap.
  * @param {(signal: AbortSignal) => Promise<Array|{history:Array}>} buildFn
  * @param {object} log - logger with .warn
- * @param {string} label - platform label for logs
+ * @param {string} label - account label for logs
  * @param {object} [options]
  * @param {number} [options.timeoutMs]
  * @returns {Promise<{history:Array,incomplete:boolean}>}

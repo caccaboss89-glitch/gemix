@@ -6,13 +6,11 @@
 //
 // Direct email sender using nodemailer + Gmail.
 // Credentials are loaded exclusively from centralized env.js (envConfig.BOT_EMAIL / envConfig.BOT_PASS).
-// Strips Discord emoji from subject and body via the discord util before delivery
-// (keeps email text clean; Discord emoji are not desired in formal email output).
-// Used by the email recipient tool and formal request flows.
+// Tidies the spacing of subject and body before delivery.
+// Used by the email recipient tool.
 
 import nodemailer from 'nodemailer';
 import envConfig from '../config/env.js';
-import { removeDiscordEmoji  } from '../utils/discord.js';
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
@@ -23,11 +21,22 @@ const transporter = nodemailer.createTransport({
 });
 
 /**
+ * Collapse runs of spaces and tabs, drop them at the end of a line and trim the
+ * whole text. Line breaks stay.
+ * @param {string} text
+ * @returns {string}
+ */
+function tidySpacing(text) {
+  if (!text) return text;
+  return text.replace(/[^\S\r\n]{2,}/g, ' ').replace(/[^\S\r\n]+\n/g, '\n').trim();
+}
+
+/**
  * Send email directly to a specific address.
  */
 async function sendEmailDirect(toEmail, subject, body, attachments = []) {
-  subject = removeDiscordEmoji(subject);
-  body = removeDiscordEmoji(body);
+  subject = tidySpacing(subject);
+  body = tidySpacing(body);
   await transporter.sendMail({
     from: `GemiX <${envConfig.BOT_EMAIL}>`,
     to: toEmail,

@@ -149,7 +149,7 @@ async function fetchExternal(url, options = {}, source = null, timeoutMs = const
 /**
  * Download a public HTTP(S) file into memory with a hard size cap.
  * Used when the program itself has to fetch a remote file (image search hits,
- * generated media, Discord attachments). Every DNS target and redirect is
+ * generated media, web pages). Every DNS target and redirect is
  * restricted to globally routable addresses.
  *
  * @param {string} url

@@ -118,10 +118,7 @@ async function onDedicatedMessage(msg) {
 
   const { senderJid, userName, phoneJid } = await resolveWaSender(msg);
 
-  const userIdentity = identifyUser({
-    platform: PLATFORM_WA_DEDICATED,
-    userId: phoneJid
-  });
+  const userIdentity = identifyUser({ userId: phoneJid });
 
   log.debug(`   JID: ${senderJid} -> phoneJid: ${phoneJid}`);
 
@@ -171,7 +168,6 @@ async function _handleDedicatedBatch(entries) {
   await runTurnPipeline({
     log,
     lockKey: `wa_dedicated:${chat.id._serialized}`,
-    platform: PLATFORM_WA_DEDICATED,
     lockLease,
     stopLockRenew,
     entries,

@@ -92,7 +92,7 @@ function claudeContext(t) {
 
   const id = `claude-engine-${process.pid}-${Math.random().toString(36).slice(2)}`;
   const ctx = {
-    platform: constants.PLATFORM_DISCORD, userId: id, chatId: `thread-${id}`,
+    platform: constants.PLATFORM_DISCORD, userId: id, chatId: `thread-${id}`, waJid: id,
     content: 'what is in my workspace?', history: [], isGroup: false,
     userIdentity: { isActiveMember: true, isAdmin: true, isLegal: false, member: null, taskFileId: id }
   };

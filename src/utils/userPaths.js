@@ -6,7 +6,7 @@
 //
 //   data/
 //     users/
-//       <storageId>/                  ← chat history (WA jid/group, Discord thread id)
+//       <storageId>/                  ← chat history (WA jid/group)
 //         history/
 //         history_meta.json
 //       user_<sanitized>/             ← agent workspaces (workspaceId user:…)
@@ -28,12 +28,9 @@ const PERSONAL_CHAT_STORAGE_PREFIX = 'personal_';
  * Resolve the unique storageId used as the folder name under
  * data/users/<storageId>/ for chat history persistence.
  *
- *   - Discord thread: chatId (forum thread = shared conversation, like a WA group)
  *   - WhatsApp group: groupId
  *   - WA personal (admin↔user): personal_<chatId> (shared history for the pair)
  *   - WhatsApp DM (dedicated): waJid
- *
- * Discord author identity stays in userCtx.userId; only history files use chatId.
  *
  * Returns null when not resolvable.
  */
@@ -50,25 +47,19 @@ function _resolvePersonalMemoryFileId(chatId) {
 
 /**
  * Persisted settings file for a chat: per group, per personal-chat pair, or per
- * user. Discord keeps no settings, so it resolves to null.
+ * user.
  * @param {object} ctx - message context (platform, isGroup, groupId, chatId)
  * @param {{ taskFileId: string }} ui - resolved user identity
- * @returns {string|null}
+ * @returns {string}
  */
 function resolveSettingsFileId(ctx, ui) {
-  if (ctx.platform === constants.PLATFORM_DISCORD) return null;
-  if (ctx.isGroup && constants.isWhatsAppPlatform(ctx.platform)) {
-    return 'memory_' + getGroupTaskFileId(ctx.groupId);
-  }
+  if (ctx.isGroup) return 'memory_' + getGroupTaskFileId(ctx.groupId);
   if (ctx.platform === constants.PLATFORM_WA_PERSONAL && ctx.chatId) return _resolvePersonalMemoryFileId(ctx.chatId);
   return 'memory_' + ui.taskFileId;
 }
 
 function resolveStorageId(userCtx) {
   if (!userCtx) return null;
-  if (userCtx.platform === constants.PLATFORM_DISCORD) {
-    return userCtx.chatId ? String(userCtx.chatId) : null;
-  }
   if (userCtx.platform === constants.PLATFORM_WA_PERSONAL && userCtx.chatId) {
     return resolvePersonalChatStorageId(userCtx.chatId);
   }

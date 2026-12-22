@@ -5,8 +5,6 @@
 // burst; the helpers below resolve handler context (who is "the user" for
 // permissions and tools) from the same entries.
 
-import constants from '../config/constants.js';
-
 /**
  * @param {Array<object>} entries - Batch entries oldest-first
  * @returns {object} The entry to use for userId / userIdentity / userName
@@ -16,11 +14,8 @@ function pickLatestBatchEntry(entries) {
   return entries[entries.length - 1];
 }
 
-function getBatchSpeakerKey(entry, platform) {
+function getBatchSpeakerKey(entry) {
   if (!entry) return null;
-  if (platform === constants.PLATFORM_DISCORD || entry.authorUserId) {
-    return entry.authorUserId || null;
-  }
   if (entry.isGroup && entry.senderJid) return entry.senderJid;
   return entry.phoneJid || null;
 }
@@ -40,17 +35,15 @@ function getBatchSpeakerKey(entry, platform) {
  * already answering. Fails open when the trigger has no resolvable speaker key.
  *
  * @param {Array<object>} entries - Batch entries oldest-first
- * @param {string} platform
  * @returns {{ entries: Array<object>, dropped: number }}
  */
-function filterBatchToTriggerSpeaker(entries, platform) {
+function filterBatchToTriggerSpeaker(entries) {
   const list = Array.isArray(entries) ? entries : [];
   if (list.length <= 1) return { entries: list, dropped: 0 };
-  const triggerKey = getBatchSpeakerKey(list[0], platform);
+  const triggerKey = getBatchSpeakerKey(list[0]);
   if (!triggerKey) return { entries: list, dropped: 0 };
-  const kept = list.filter(e => getBatchSpeakerKey(e, platform) === triggerKey);
+  const kept = list.filter(e => getBatchSpeakerKey(e) === triggerKey);
   return { entries: kept, dropped: list.length - kept.length };
 }
 
-export { getBatchSpeakerKey, pickLatestBatchEntry, filterBatchToTriggerSpeaker
-};
+export { pickLatestBatchEntry, filterBatchToTriggerSpeaker };

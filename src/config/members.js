@@ -84,7 +84,7 @@ function _tokenizeMemberName(name) {
   return name.toLowerCase().trim().split(/\s+/).filter(Boolean);
 }
 
-/** Tokens used for flexible name lookup (legal name + Discord/WhatsApp nicks). */
+/** Tokens used for flexible name lookup (legal name + WhatsApp nicks). */
 function _memberSearchTokens(member) {
   const tokens = new Set(_tokenizeMemberName(member.name));
   if (Array.isArray(member.nicks)) {
@@ -184,20 +184,6 @@ function findMemberByWa(jid) {
 }
 
 /**
- * Find a member by Discord username, display name, or server nickname.
- * @param {string} username - Discord username
- * @param {string} displayName - Discord display name
- * @param {string} nickname - Discord server nickname
- * @returns {object|null} The member object or null if not found
- */
-function findMemberByDiscord(username, displayName, nickname) {
-  const candidates = [username, displayName, nickname].filter(Boolean).map(n => n.toLowerCase());
-  return ACTIVE_MEMBERS.find(m =>
-    Array.isArray(m.nicks) && m.nicks.some(nick => candidates.includes(String(nick).toLowerCase()))
-  ) || null;
-}
-
-/**
  * Find a member by email address (case-insensitive).
  * @param {string} email
  * @returns {object|null} The member object or null if not found
@@ -250,7 +236,6 @@ export {
   ADMIN_NAME,
   LEGAL_NAME,
   findMemberByWa,
-  findMemberByDiscord,
   findMemberByEmail,
   resolveActiveMemberByName,
   isAdmin,

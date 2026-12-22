@@ -2,7 +2,6 @@
 //
 // Shared duration caps for media entering the model (current message,
 // chat history). Byte caps live in config/constants.js.
-// Discord downloads: 25 MB (discordAttachmentFetch.js).
 
 import fs from 'fs';
 import constants from '../config/constants.js';

@@ -1,7 +1,7 @@
 // src/utils/attachments.js
 // Unified attachment shape used across responseCtx.
 // An attachment is: { name, mimetype, buffer?, filePath? }
-//   - buffer:   Buffer already in memory (small/in-flight files: voice, formal PDF, generated media)
+//   - buffer:   Buffer already in memory (small/in-flight files: voice, generated media)
 //   - filePath: absolute path on disk (workspace harvest, history, large files)
 //
 // At least one of buffer or filePath must be set. Helper functions handle
@@ -126,17 +126,6 @@ function toWhatsAppMediaArgs(att) {
   return { mimetype: att.mimetype, base64: buf.toString('base64'), name: att.name };
 }
 
-/**
- * Shape an attachment for Discord AttachmentBuilder. The filePath is used
- * for very large files on disk.
- * @returns {{ data: Buffer|string, name: string } | null}
- */
-function toDiscordAttachmentArgs(att) {
-  if (!isValidAttachment(att)) return null;
-  if (typeof att.filePath === 'string') return { data: att.filePath, name: att.name };
-  return { data: att.buffer, name: att.name };
-}
-
 export {
   uniqueAttachmentName,
   readAttachmentBuffer,
@@ -144,6 +133,5 @@ export {
   shouldWhatsAppUseTempLink,
   WA_DIRECT_MAX_BYTES,
   toEmailAttachment,
-  toWhatsAppMediaArgs,
-  toDiscordAttachmentArgs
+  toWhatsAppMediaArgs
 };

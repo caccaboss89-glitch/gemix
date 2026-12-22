@@ -42,7 +42,7 @@ const LEGACY_DEFAULT_TEXT_MEMORY =
   'Use text replies. Vary tone and phrasing across your recent replies so you are not repetitive. '
   + 'Use emojis sometimes.';
 
-/** Default memory for platforms that can only return text. */
+/** Default memory for the personal account, where replies are text only. */
 const DEFAULT_TEXT_MEMORY = LEGACY_DEFAULT_TEXT_MEMORY
   + ' These are default guidelines: change them whenever they conflict with the user\'s preferences.';
 
@@ -161,7 +161,7 @@ function readSettings(fileId, options = {}) {
   let memory = typeof stored.memory === 'string' && stored.memory.trim()
     ? stored.memory
     : defaults.memory;
-  // Persisted built-in text from either platform or the previous release is
+  // Persisted built-in text, current or legacy and from either account, is
   // still a default, not a user preference. Normalize it to this chat's live
   // default so it does not become a false custom setting after an upgrade.
   if ([
@@ -310,8 +310,6 @@ function resolveMemoryContent(existing, content, replace) {
 
 export {
   MAX_MEMORY_CHARS,
-  DEFAULT_MEMORY,
-  DEFAULT_TEXT_MEMORY,
   VALID_VOICES,
   VALID_LANGUAGES,
   activePreferenceFields,
